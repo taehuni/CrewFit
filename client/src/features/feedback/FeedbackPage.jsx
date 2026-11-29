@@ -56,17 +56,16 @@ export default function FeedbackPage() {
   return (
     <div className="feedback-page">
       <header className="feedback-heading">
-        <div>
-          <p>기록을 읽고 다음 행동으로</p>
+        <div className="feedback-title">
+          <Link to="/coach" className="feedback-back" aria-label="코칭 메뉴로 돌아가기"><span aria-hidden="true">‹</span></Link>
           <h1>나의 운동 리포트</h1>
         </div>
-        <Link to="/coach" className="feedback-back">코칭 선택으로 →</Link>
+        <nav className="feedback-view-tabs" aria-label="운동 리포트 화면"><button type="button" aria-pressed={view==='result'} onClick={()=>setView('result')}>기간별 리포트</button><button type="button" aria-pressed={view==='history'} onClick={()=>setView('history')}>지난 리포트</button></nav>
       </header>
 
-      <nav className="feedback-view-tabs" aria-label="운동 리포트 화면"><button type="button" aria-pressed={view==='result'} onClick={()=>setView('result')}>기간별 리포트</button><button type="button" aria-pressed={view==='history'} onClick={()=>setView('history')}>지난 리포트</button></nav>
       <div hidden={view!=='result'}>
       <section className="feedback-control" aria-labelledby="feedback-period-title">
-        <div>
+        <div className="feedback-range">
           <h2 id="feedback-period-title">분석 기간</h2>
           <p>{feedbackPeriodLabel(period, date)}</p>
         </div>
@@ -79,15 +78,15 @@ export default function FeedbackPage() {
           </div>
           <label className="feedback-date"><span>기준 날짜</span><input type="date" disabled={busy} value={date} max={kstToday()}
             onChange={event => { if (event.target.value) setDate(event.target.value); generate.reset(); }} /></label>
+          <button type="button" className="btn btn-primary feedback-generate" disabled={busy || feedback.isFetching || !!feedback.error}
+            onClick={() => request()}>{busy ? '분석 중…' : result ? '최신 기록 반영하기' : '리포트 만들기'}</button>
         </div>
       </section>
 
-      <div className="feedback-actions">
-        <p>기간을 선택하면 저장된 리포트를 보여줘요. 기록이 달라졌다면 아래 버튼으로 갱신해 주세요.</p>
-        <button type="button" className="btn btn-primary" disabled={busy || feedback.isFetching || !!feedback.error}
-          onClick={() => request()}>{busy ? '분석 중…' : result ? '최신 기록 반영하기' : '리포트 만들기'}</button>
+      <div className="feedback-control-note">
+        <p>{result?'기록이 달라졌다면 최신 기록을 반영해 주세요.':'기간을 바꾸면 저장된 리포트를 확인할 수 있어요.'}</p>
+        <AiDataNotice mode="report"/>
       </div>
-      <AiDataNotice mode="report"/>
       {result && feedback.error && <div className="feedback-state-error" role="alert">
         <p>저장된 결과를 다시 확인하지 못했어요. 화면에는 이전 조회 결과를 유지했어요.</p>
         <button type="button" className="btn btn-ghost" disabled={feedback.isFetching} onClick={() => feedback.refetch()}>저장된 결과 다시 조회</button>
@@ -108,7 +107,7 @@ export default function FeedbackPage() {
           : <div className="feedback-state"><strong>이 기간의 피드백을 받아보세요.</strong><span>운동·식단·목표 기록을 바탕으로 다음 운동에서 할 행동을 제안해요.</span></div>}
       </section>
 
-      {result && <section className="feedback-plan-bridge"><div><h3>추천을 내 일정으로 이어가볼까요?</h3><p>가능한 날짜와 시간을 확인해 운동 계획으로 제안해요. 제안을 확인한 뒤 내 계획에 저장할 수 있어요.</p></div><Link className="btn btn-primary" to="/coach?view=chat" state={{coachPrompt:feedbackCoachPrompt(result)}}>추천으로 계획 상담하기 →</Link></section>}
+      {result && <section className="feedback-plan-bridge"><div><h3>추천 운동으로 계획 만들기</h3><p>가능한 날짜와 시간을 코칭 대화에서 조정해요.</p></div><Link className="btn btn-ghost" to="/coach?view=chat" state={{coachPrompt:feedbackCoachPrompt(result)}}>계획 상담하기</Link></section>}
       {result && <footer className="feedback-actions">
         <div><p>기록이 같아도 새로 분석해요. 현재 기록을 사용하며, 재생성 횟수를 사용해요.</p>{generate.error && <p className="feedback-regenerate-error" role="alert">{feedbackError(generate.error)} 기존 리포트는 그대로 유지했어요.</p>}</div>
         <button type="button" className="btn btn-ghost" disabled={busy || feedback.isFetching || !!feedback.error || result.remaining_regenerations === 0}

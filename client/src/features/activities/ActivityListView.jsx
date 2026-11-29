@@ -1,5 +1,7 @@
 import GpsPhoneDialog from '../tracking/GpsPhoneDialog.jsx';
 import { isMobileTrackingDevice } from '../tracking/device.js';
+import {useNativeTrackingStatus} from '../tracking/NativeTrackingStatus.jsx';
+import {nativeTrackingEntry} from '../tracking/nativeTrackingNotice.js';
 import ActivityTimeline from './ActivityTimeline.jsx';
 import { Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -30,6 +32,8 @@ function Filters({ filters, onFilter }) {
 }
 
 export default function ActivityListView({ filters, filterMessage, records, onFilter }) {
+  const trackingStatus = useNativeTrackingStatus();
+  const gpsEntry = nativeTrackingEntry(trackingStatus);
   const [phoneGuide, setPhoneGuide] = useState(false);
   const returnTo = listURL(filters);
   const items = records.data?.pages.flatMap(page => page.items) || [];
@@ -41,18 +45,24 @@ export default function ActivityListView({ filters, filterMessage, records, onFi
     try { await records.fetchNextPage(); } finally { nextLock.current = false; }
   }
   return <div className="activity-library">
-    <RecordTabs active="activities" />
     {phoneGuide && <GpsPhoneDialog onClose={() => setPhoneGuide(false)}/>}
-    <header className="activity-library-heading"><div><span className="section-eyebrow">나의 운동 일지</span><h1>운동 기록</h1><p>운동을 남기고, 쌓인 변화를 돌아보세요.</p></div>
+    <header className="activity-library-heading"><h1>운동 기록</h1>
+      <RecordTabs active="activities" />
     </header>
     <div className="record-entry-grid">
-      <Link className="record-entry record-entry-gps" to="/activities/track" onClick={e => { if (!isMobileTrackingDevice(navigator)) { e.preventDefault(); setPhoneGuide(true); } }}><span className="record-entry-tag">지금 밖에서 운동한다면</span><strong>GPS 측정 시작</strong><p>러닝 · 걷기 · 자전거의 경로와 시간</p><span className="record-entry-bottom">종목 선택하기 <span aria-hidden="true">↗</span></span><svg className="record-route-art" viewBox="0 0 200 170" fill="none" aria-hidden="true"><path d="M180 0C70 0 195 70 90 80S10 145 165 150" stroke="currentColor" strokeWidth="24" opacity=".08"/><path d="M180 0C70 0 195 70 90 80S10 145 165 150" stroke="currentColor" strokeWidth="2" strokeDasharray="5 7"/><circle cx="165" cy="150" r="7" fill="currentColor"/></svg></Link>
-      <Link className="record-entry record-entry-manual" to="/activities/new" state={{activitiesReturnTo:returnTo}}><span className="record-entry-tag">운동을 마쳤다면</span><strong>직접 기록하기</strong><p>운동 시간·거리부터 헬스 세트까지</p><span className="record-entry-bottom">운동 남기기 <span aria-hidden="true">＋</span></span></Link>
+      <Link className="record-entry record-entry-gps" to="/activities/track" onClick={e => { if (!isMobileTrackingDevice(navigator)) { e.preventDefault(); setPhoneGuide(true); } }}>
+        <span className="record-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+        <div className="record-entry-copy">{['done','waiting','running'].includes(trackingStatus)&&<span className="record-entry-tag">{gpsEntry.tag}</span>}<strong>{gpsEntry.title}</strong><p>{['done','waiting','running'].includes(trackingStatus)?gpsEntry.detail:'러닝 · 걷기 · 자전거'}</p></div><span className="record-entry-arrow" aria-hidden="true">›</span>
+      </Link>
+      <Link className="record-entry record-entry-manual" to="/activities/new" state={{activitiesReturnTo:returnTo}}>
+        <span className="record-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M15 3l6 6M11 13l-1 4 4-1 8-8a2 2 0 0 0-6-6l-5 11Z"/></svg></span>
+        <div className="record-entry-copy"><strong>직접 기록하기</strong><p>운동 시간 · 거리 · 헬스 세트</p></div><span className="record-entry-arrow" aria-hidden="true">›</span>
+      </Link>
     </div>
     <Suspense fallback={<p>보관한 측정 확인 중…</p>}><GpsDraftList /></Suspense>
-    <p><Link className="btn" to="/pose#pose-history-title">자세 측정 결과 보기 →</Link></p><div className="record-history-heading"><h2>내 운동 모아보기</h2><Link to="/activities/exercises" state={{activitiesReturnTo:returnTo}}>운동명 관리 ↗</Link></div>
+    <div className="record-history-heading"><h2>내 운동</h2><div className="record-history-tools"><Link to="/pose#pose-history-title">자세 결과</Link><Link to="/activities/exercises" state={{activitiesReturnTo:returnTo}}>운동명 관리</Link></div></div>
     <div className="record-sport-filters" role="group" aria-label="종목 빠른 선택">{['',...LIST_SPORTS].map(sport=><button type="button" key={sport} aria-pressed={filters.sport===sport} onClick={()=>onFilter({...filters,sport})}>{sport&&<SportIcon sport={sport}/>}<span>{SPORT_LABEL[sport]||'전체'}</span></button>)}</div>
-    <section className="record-date-filter"><h3>기간으로 찾기{filters.from||filters.to?' · 적용 중':''}</h3><Filters key={returnTo} filters={filters} onFilter={onFilter} /></section>
+    <section className="record-date-filter" aria-label="기간으로 찾기"><Filters key={returnTo} filters={filters} onFilter={onFilter} /></section>
     <section className="activity-library-results" aria-label="운동 기록 목록" aria-busy={records.isFetching}>
       <div className="activity-library-caption"><span>최신 날짜순</span><span role="status">{!filterMessage && records.data ? items.length + '건 표시' + (records.hasNextPage ? ' · 더 있음' : '') : ''}</span></div>
       {filterMessage ? <p className="activity-list-message" role="alert">{filterMessage}</p>

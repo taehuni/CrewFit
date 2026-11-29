@@ -4,7 +4,8 @@ import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useAuth} from '../features/auth/index.js';
 import {supabase} from './supabaseClient.js';
 import {queryKeys} from './queryKeys.js';
-import {loadMemberCard,loadCover,uploadMedia,saveResult,validatePhoto} from './community.js';
+import {loadMemberCard,loadCover,uploadMedia,validatePhoto} from './community.js';
+import {saveMediaMetadata,removeUnusedMedia} from './mediaSaving.js';
 import {SPORT_LABEL,LEVEL_LABEL} from './ui.jsx';
 
 export function MemberOverview({profile,onPhotoClick}){
@@ -29,6 +30,7 @@ export function CrewCover({crew,compact=false}){
 }
 export function MediaEditor({crew=null,photoInputRef=null,mode="all"}){
   const {user}=useAuth(),cache=useQueryClient(),lock=useRef(false),localInput=useRef(null);
+  const pendingUpload=useRef(null);
   const inputRef=photoInputRef||localInput;
   const key=crew?queryKeys.crewCover(user.id,String(crew.id)):queryKeys.memberCard(user.id,user.id);
   const query=useQuery({queryKey:key,queryFn:()=>crew?loadCover(supabase,crew.id):loadMemberCard(supabase,user.id),retry:false});
@@ -37,17 +39,14 @@ export function MediaEditor({crew=null,photoInputRef=null,mode="all"}){
   useEffect(()=>{if(!photo){setPreview('');return;}const url=URL.createObjectURL(photo);setPreview(url);return()=>URL.revokeObjectURL(url);},[photo]);
   async function submit(e){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');let uploaded;
     try{
-      if(photo)uploaded=await uploadMedia(supabase,user.id,photo);
+      if(photo){if(pendingUpload.current?.photo!==photo||pendingUpload.current?.userId!==user.id)pendingUpload.current={photo,userId:user.id,path:await uploadMedia(supabase,user.id,photo)};uploaded=pendingUpload.current.path;}
       const path=uploaded || (remove?null:crew?query.data?.image_path:query.data?.avatar_path) || null;
-      if(crew){if(path)await saveResult(query.data?supabase.from('crew_covers').update({image_path:path}).eq('crew_id',crew.id):supabase.from('crew_covers').insert({crew_id:crew.id,image_path:path}));else await saveResult(supabase.from('crew_covers').delete().eq('crew_id',crew.id));}
-      else {const row=mode==='bio'?{bio:(bio??query.data?.bio??'').trim()}:mode==='photo'?{avatar_path:path}:{avatar_path:path,bio:(bio??query.data?.bio??'').trim()};await saveResult(query.data?supabase.from('member_cards').update(row).eq('user_id',user.id):supabase.from('member_cards').insert({user_id:user.id,...row}));}
+      const values=crew?(path?{image_path:path}:null):mode==='bio'?{bio:(bio??query.data?.bio??'').trim()}:mode==='photo'?{avatar_path:path}:{avatar_path:path,bio:(bio??query.data?.bio??'').trim()};
+      await saveMediaMetadata(supabase,{userId:user.id,crewId:crew?.id,values});
       const previous=crew?query.data?.image_path:query.data?.avatar_path;
-      if(mode!=="bio" && previous && previous!==path){
-        const [cards,covers]=await Promise.all([supabase.from('member_cards').select('user_id').eq('avatar_path',previous).limit(1),supabase.from('crew_covers').select('crew_id').eq('image_path',previous).limit(1)]);
-        if(!cards.error&&!covers.error&&!cards.data.length&&!covers.data.length)await supabase.storage.from('community-media').remove([previous]);
-      }
-      setPhoto(null);setRemove(false);setBio(null);await cache.invalidateQueries({queryKey:['community',user.id]});setMessage('저장했어요.');
-    }catch(e){if(uploaded)await supabase.storage.from('community-media').remove([uploaded]);setError(e.message);}finally{lock.current=false;setBusy(false);}
+      if(mode!=="bio" && previous && previous!==path)void removeUnusedMedia(supabase,previous);
+      pendingUpload.current=null;setPhoto(null);setRemove(false);setBio(null);setMessage('저장했어요.');void cache.invalidateQueries({queryKey:['community',user.id]}).catch(()=>{});
+    }catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}
   }
   return <section className={mode==="photo"?"media-editor profile-photo-controls":"card media-editor"}>{mode!=="photo"&&<><h2>{crew?'크루 대표 사진':mode==='bio'?'자기소개':'사진과 자기소개'}</h2><p className="muted">{crew?'크루의 분위기를 보여주는 사진을 골라 주세요.':'다른 회원에게 나를 소개해 보세요.'}</p></>}
     <form onSubmit={submit}><fieldset disabled={busy||query.isPending||query.isError}>

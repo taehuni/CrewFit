@@ -18,10 +18,9 @@ export default function MealListView({ meals }) {
     try { await meals.fetchNextPage(); } finally { nextLock.current = false; }
   }
   return <div className="meal-library meal-journal">
-    <RecordTabs active="meals" />
-    <header className="meal-journal-hero"><span className="section-eyebrow">나의 식사 노트</span><h1>하루 한 끼씩, 나를 돌보는 기록</h1><p>잘 먹은 날도, 간단히 챙긴 날도 괜찮아요.<br/>먹은 음식과 작은 메모로 나만의 식사 습관을 모아 보세요.</p><Link className="btn btn-primary" to="/meals/new">＋ 먹은 식사 기록하기</Link></header>
-    <nav className="meal-journal-switch" aria-label="식단 보기"><Link to="/meals" aria-current={!showPlans?'page':undefined}>먹은 기록</Link><Link to="/meals?view=plans" aria-current={showPlans?'page':undefined}>저장한 식단 계획</Link></nav>
-    {showPlans ? <><section className="meal-coach-invite" aria-labelledby="meal-coach-title"><span className="meal-coach-symbol" aria-hidden="true">AI</span><div><h2 id="meal-coach-title">다음 한 끼가 고민이라면</h2><p>취향과 준비 시간에 맞는 식단을 코치와 찾아보세요.</p></div><Link to="/coach" state={{coachPrompt:"내 식사 선호에 맞는 다음 한 끼를 추천해줘."}}>식단 추천받기 <span aria-hidden="true">→</span></Link></section><SavedMealPlans/></> : <>
+    <header className="meal-journal-heading"><h1>{showPlans ? '식단 계획' : '먹은 기록'}</h1><RecordTabs active="meals" /></header>
+    <div className="meal-journal-toolbar"><nav className="meal-journal-switch" aria-label="식단 보기"><Link to="/meals" aria-current={!showPlans?'page':undefined}>먹은 기록</Link><Link to="/meals?view=plans" aria-current={showPlans?'page':undefined}>저장한 식단 계획</Link></nav><Link className={`btn ${showPlans ? 'btn-ghost' : 'btn-primary'}`} to="/meals/new">＋ 식사 기록</Link></div>
+    {showPlans ? <SavedMealPlans/> : <>
     <section className="meal-library-results" aria-label="식단 기록 목록" aria-busy={meals.isFetching}>
       <div className="meal-library-caption"><span>최신 날짜순</span><span role="status">{meals.data ? `${items.length}건 표시${meals.hasNextPage ? ' · 더 있음' : ''}` : ''}</span></div>
       {meals.isPending ? <p className="meal-state" role="status">식단 기록을 불러오고 있어요.</p>

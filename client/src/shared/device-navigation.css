@@ -52,3 +52,14 @@ body:has(.workspace[data-device=desktop] .chat-dock[data-open=true]){overflow:au
 .workspace[data-device=mobile] .chat-expand{display:none}
 .workspace[data-device=mobile]:has(.chat-dock[data-open=true]) .ws-nav{display:none}
 body:has(.workspace[data-device=mobile] .chat-dock[data-open=true]){overflow:hidden}
+/* Reserve a touch target for each account action before the desktop menu wraps. */
+@media(max-width:380px){
+ .workspace[data-device] .ws-header{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,44px);column-gap:4px;padding-inline:12px}
+ .workspace[data-device] .ws-brand{grid-column:1;grid-row:1;min-width:0}
+ .workspace[data-device] .ws-header .wordmark{font-size:18px}
+ .workspace[data-device] .ws-header>.chat-dock{grid-column:2;grid-row:1;margin:0}
+ .workspace[data-device] .ws-header>.notification-link{grid-column:3;grid-row:1;margin:0;width:44px;height:44px}
+ .workspace[data-device] .ws-header>.ws-account{grid-column:4;grid-row:1;display:grid;place-items:center;width:44px;min-height:44px;margin:0}
+ .workspace[data-device] .ws-header .ws-account-name{display:none}
+ .workspace[data-device=desktop] .ws-nav{grid-column:1/-1;grid-row:2}
+}

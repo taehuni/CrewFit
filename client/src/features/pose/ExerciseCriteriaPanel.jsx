@@ -12,7 +12,7 @@ export default function ExerciseCriteriaPanel(){
  return <div className="exercise-criteria-page">
   <Link className="pose-back" to="/pose">← 자세 측정으로</Link>
   <header className="page-head"><div><h1>운동별 자세 기준</h1><p>동작을 익히고, 확인할 포인트를 찾아보세요.</p></div></header>
-  <p className="criteria-scope">이 목록은 운동 지침을 찾아보는 곳이에요. 모든 운동을 카메라로 평가하는 것은 아니에요. 실시간 자세 피드백은 현재 맨몸 스쿼트·제자리 런지·바닥 푸시업을 지원해요.</p>
+  <p className="criteria-scope">실시간 자세 피드백은 맨몸 스쿼트·제자리 런지·바닥 푸시업을 지원해요. 나머지 운동은 아래 참고 지침을 확인해 주세요.</p>
   {selected?<section className="criteria-detail" aria-labelledby="criteria-detail-title">
    <button type="button" className="btn btn-ghost" onClick={list}>← 운동 목록으로</button>
    <div className="criteria-detail-heading"><span>{selected.bodyRegion} · {selected.equipment.join(' · ')}</span><h2 id="criteria-detail-title" tabIndex={-1}>{selected.label}</h2><p>{selected.evaluationStatus==='pending'?'근거 확인 중':'참고 지침'}</p></div>

@@ -69,15 +69,24 @@ export function activityFormValues({ activity, sets }) {
   };
 }
 
-// D-10: single-table insert directly with RLS. D-22: gym and sets in one RPC transaction.
-export async function saveActivity(db, userId, payload) {
-  const { activity, sets } = payload;
-  const result = activity.sport === 'gym'
-    ? await db.rpc('save_gym_activity', {
-      p_performed_on: activity.performed_on, p_duration_sec: activity.duration_sec,
-      p_note: activity.note, p_sets: sets,
-    })
-    : await db.from('activities').insert({ ...activity, user_id: userId }).select('id').single();
-  if (result.error) throw result.error;
-  return activity.sport === 'gym' ? result.data : result.data?.id;
+function comparableActivity({activity,sets}) {
+  return {activity:{sport:activity.sport,performed_on:activity.performed_on,duration_sec:activity.duration_sec,
+    distance_m:activity.distance_m??null,note:activity.note?.trim()||null,
+    details:Object.fromEntries(Object.entries(activity.details||{}).sort(([a],[b])=>a.localeCompare(b)))},
+    sets:activity.sport==='gym'?(sets||[]).map(row=>({exercise_name:row.exercise_name.trim(),set_no:Number(row.set_no),reps:Number(row.reps),weight_kg:Number(row.weight_kg)})):[]};
+}
+
+// One request survives an uncertain response. Ownership is checked by the RPC
+// before insertion as well as on confirmation; a switched session cannot take it.
+export async function saveActivity(db, userId, payload, requestId) {
+  if(!userId||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId||''))throw new Error('운동 저장 요청을 확인하지 못했어요. 기록 목록에서 다시 시작해 주세요.');
+  const input=comparableActivity(payload);
+  const {data,error}=await db.rpc('create_activity_once',{p_request_id:requestId,p_activity:{...input.activity,expected_user_id:userId},p_sets:input.sets});
+  if(error){
+    if(['PGRST202','42883'].includes(error.code))throw Object.assign(new Error('운동 기록 저장 연결을 준비 중이에요. 입력 내용은 유지됩니다. 잠시 후 다시 시도해 주세요.'),{code:'activity_save_unavailable'});
+    throw error;
+  }
+  if(!data?.activity||!(/^[1-9]\d*$/.test(String(data.activity.id)))||data.activity.user_id!==userId||!Array.isArray(data.sets))throw new Error('운동 저장 결과를 확인하지 못했어요.');
+  if(JSON.stringify(comparableActivity(data))!==JSON.stringify(input))throw Object.assign(new Error('앞선 저장이 완료된 기록이 있어요. 저장된 기록에서 확인하고 수정해 주세요.'),{code:'activity_save_conflict',existingId:String(data.activity.id)});
+  return data.activity.id;
 }

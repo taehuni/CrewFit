@@ -21,7 +21,7 @@ test('28 workout proposals accepted, 29 rejected',async()=>{
  await assert.rejects(askCoach({}, {apiKey:'fake',fetchImpl:mock(29)}));
 });
 test('all 28 positions save without truncation',async()=>{
- let inserted;
+ let inserted=[];
  const db={from(table){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{proposals:Array.from({length:28},()=>plan)}}),upsert:async rows=>{inserted=rows;return {data:null}},order:async()=>({data:inserted})}}};
  const rows=await savePlans(db,'me',{turn_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',items:Array.from({length:28},(_,position)=>({...plan,position}))});
  assert.equal(rows.length,28);assert.equal(rows[27].position,27);

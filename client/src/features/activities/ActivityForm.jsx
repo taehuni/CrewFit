@@ -8,12 +8,14 @@ import { ACTIVITY_SPORTS, distanceUnit, hasDistance, initialActivitySport } from
 import ExerciseNameInput from './ExerciseNameInput.jsx';
 import './activities.css';
 import SportIcon from '../../shared/SportIcon.jsx';
+import {useNativeTrackingStatus} from '../tracking/NativeTrackingStatus.jsx';
 
 const emptySet = () => ({ name: '', reps: '', weight: '' });
 
 export default function ActivityForm({ today, onSave, initialSport = 'running', initialValues, editing = false, cancelTo = '/home', gpsDraft, onSelectDraft, onClearDraft, planTitle, planNote,
   exerciseNames = [], exerciseNamesPending = false, exerciseNamesError = false, onExerciseNameFocus, onExerciseNamesRetry }) {
   const location = useLocation();
+  const gpsStatus = useNativeTrackingStatus();
   const [form, setForm] = useState(() => initialValues || { sport: initialActivitySport(initialSport), date: today, minutes: '', seconds: '0', distance: '', lapCount: '', note: '', sets: [emptySet()] });
   const [sportDistances, setSportDistances] = useState({});
   const { leaveGuard, markSaved } = useUnsavedForm({
@@ -24,6 +26,7 @@ export default function ActivityForm({ today, onSave, initialSport = 'running', 
   });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
+  const [savedConflict,setSavedConflict]=useState(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const formRef = useRef(null);
@@ -34,6 +37,7 @@ export default function ActivityForm({ today, onSave, initialSport = 'running', 
     setForm(previous => ({ ...previous, sport, distance: sportDistances[sport] ?? '' }));
     setErrors({});
     setMessage('');
+    setSavedConflict(null);
   }
   async function submit(event) {
     event.preventDefault();
@@ -42,6 +46,7 @@ export default function ActivityForm({ today, onSave, initialSport = 'running', 
     if (planTitle && !gpsDraft && form.date > today) payload.errors.date = '아직 오지 않은 계획 날짜예요. 실제 운동한 날짜로 바꿔 주세요.';
     setErrors(payload.errors);
     setMessage('');
+    setSavedConflict(null);
     if (Object.keys(payload.errors).length) {
       requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
       return;
@@ -51,21 +56,24 @@ export default function ActivityForm({ today, onSave, initialSport = 'running', 
     try {
       await onSave(payload, markSaved);
     } catch (error) {
-      setMessage(gpsDraft ? error.message : editing
+      if(error?.code==='activity_save_conflict'){setMessage(error.message);setSavedConflict(error.existingId);}
+      else if(error?.code==='activity_save_unavailable')setMessage(error.message);
+      else setMessage(gpsDraft ? error.message : editing
         ? error.code === 'PGRST202' ? '헬스 기록 수정 기능을 준비 중이에요. 입력 내용은 유지됩니다. 잠시 후 다시 시도해 주세요.'
           : error.code === 'not_found' || error.code === 'P0002' ? '기록이 삭제되었거나 수정할 수 없어요. 입력 내용은 유지됩니다.'
           : '수정 결과를 확인하지 못했어요. 입력 내용은 유지됩니다. 연결 상태를 확인하고 다시 시도해 주세요.'
-        : '저장을 확인하지 못했어요. 입력 내용은 유지됩니다. 연결을 확인하고, 재시도 전 홈에 같은 기록이 있는지 확인해 주세요.');
+        : '저장을 확인하지 못했어요. 입력 내용은 유지됩니다. 연결 상태를 확인하고 다시 시도해 주세요.');
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
   return <div className="activity-page">{leaveGuard}
-    <header className="activity-heading"><Link to={cancelTo} state={location.state}>{editing ? '기록 상세로' : cancelTo.startsWith('/coach?') ? '내 계획으로' : cancelTo === '/home' ? '홈으로' : '기록 목록으로'}</Link><h1>{editing ? '운동 기록 수정' : '운동 기록하기'}</h1><p className="activity-form-intro">오늘의 움직임을 남겨 주세요. 작은 기록도 차곡차곡 쌓여요.</p></header>
+    <header className="activity-heading"><Link to={cancelTo} state={location.state}>{editing ? '기록 상세로' : cancelTo.startsWith('/coach?') ? '내 계획으로' : cancelTo === '/home' ? '홈으로' : '기록 목록으로'}</Link><h1>{editing ? '운동 기록 수정' : '운동 기록하기'}</h1></header>
     <form ref={formRef} onSubmit={submit} noValidate>
       <fieldset disabled={busy} className="activity-fields">
         <legend className="sr-only">운동 기록</legend>
+        {!editing && !gpsDraft && !busy && gpsStatus === 'done' && <div className="activity-gps-recovery"><span>저장 대기 중인 GPS 측정</span><Link className="btn btn-ghost" to="/activities/track">결과 확인</Link></div>}
         {planTitle && !gpsDraft && <section className="gps-drafts"><strong>계획을 참고해 기록해요 · {planTitle}</strong><p>계획의 날짜·운동 시간을 미리 넣었어요. 실제 운동한 날짜와 시간으로 수정하고, 거리나 세트도 직접 입력해 주세요. 저장 전에는 운동 기록으로 남지 않아요.</p>{planNote && <p>계획 메모 · {planNote}</p>}</section>}
         {gpsDraft && <section className="gps-drafts"><strong>보관한 GPS 측정을 불러왔어요.</strong><p>종목·날짜·시간·거리는 측정값을 사용합니다. 메모를 남기고 저장해 주세요.</p><Button variant="ghost" onClick={onClearDraft}>불러오기 취소</Button></section>}
         {gpsDraft && <Suspense fallback={<p>경로를 불러오는 중…</p>}><GpsRouteMap points={gpsDraft.points} /></Suspense>}
@@ -104,6 +112,7 @@ export default function ActivityForm({ today, onSave, initialSport = 'running', 
           {errors.note && <p id="activity-note-error" className="field-error">{errors.note}</p>}
         </div>
         <FormMessage>{message}</FormMessage>
+        {savedConflict&&<Link className="btn btn-ghost" to={'/activities/'+savedConflict}>저장된 기록 확인·수정</Link>}
         <div className="activity-actions"><Button type="submit" disabled={busy}>{busy ? '저장 중…' : editing ? '수정 저장하기' : '기록 저장하기'}</Button>{!busy && <Link to={cancelTo} state={location.state}>취소</Link>}</div>
       </fieldset>
     </form>

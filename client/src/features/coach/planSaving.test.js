@@ -15,6 +15,12 @@ test('plan saving rejects incomplete confirmation and preserves server errors',a
 test('unresponsive save is aborted and gives retry guidance',async()=>{
  await assert.rejects(persistWorkoutPlans(({signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted')))),'turn',[{position:0}],10),/중복 저장되지/);
 });
+test('changed proposal retry cannot accept an older committed date or title',async()=>{
+ const item={position:0,title:'저녁 걷기',sport:'walking',scheduled_on:'2026-12-01',start_time:'19:00',minutes:20,note:''};
+ const row={...item,id:'saved',turn_id:'turn',scheduled_on:'2026-11-29',title:'이전 걷기'};
+ await assert.rejects(persistWorkoutPlans(async()=>[row],'turn',[item]),error=>error.code==='saved_plan_conflict');
+ assert.deepEqual(await persistWorkoutPlans(async()=>[{...row,...item,start_time:'19:00:00'}],'turn',[item]),[{...row,...item,start_time:'19:00:00'}]);
+});
 
 test('saving a reviewed proposal refreshes the recent conversation within cache age and isolates other accounts', {timeout:2000}, async t=>{
  const client=new QueryClient({defaultOptions:{queries:{staleTime:30_000,retry:false,refetchOnWindowFocus:false}}});

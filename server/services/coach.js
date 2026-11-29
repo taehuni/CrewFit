@@ -75,6 +75,27 @@ export async function savePlans(db,userId,input){
  const turn=checked(await db.from('coach_turns').select('proposals').eq('user_id',userId).eq('id',input.turn_id).maybeSingle());
  if(!turn)throw fail(404,'계획을 제안한 대화를 찾을 수 없어요.');
  const seen=new Set();const rows=input.items.map(item=>{if(!Number.isInteger(item.position)||item.position<0||item.position>=turn.proposals.length||seen.has(item.position))throw fail(400,'일정 선택을 다시 확인해 주세요.');seen.add(item.position);return {...validatePlan(item),position:item.position,user_id:userId,turn_id:input.turn_id};});
+ const existing=checked(await db.from('workout_plans').select('*').eq('user_id',userId).eq('turn_id',input.turn_id).order('position'));
+ assertMatchingSavedPlans(rows,existing);
  checked(await db.from('workout_plans').upsert(rows,{onConflict:'user_id,turn_id,position',ignoreDuplicates:true}));
- return checked(await db.from('workout_plans').select('*').eq('user_id',userId).eq('turn_id',input.turn_id).order('position'));
+ const saved=checked(await db.from('workout_plans').select('*').eq('user_id',userId).eq('turn_id',input.turn_id).order('position'));
+ // Another retry may have committed between the preflight and the insert.
+ // Ignore duplicates only if the committed contents still match this request.
+ assertMatchingSavedPlans(rows,saved);
+ if(!rows.every(row=>saved.some(plan=>plan.position===row.position)))throw fail(503,'저장 결과를 확인하지 못했어요. 내 계획에서 확인한 뒤 다시 시도해 주세요.');
+ return saved;
+}
+
+const savedPlanFields=['title','sport','scheduled_on','start_time','minutes','note'];
+function sameSavedPlan(expected,actual){
+ return savedPlanFields.every(field=>field==='start_time'
+  ? expected[field]===String(actual[field]||'').slice(0,5)
+  : expected[field]===actual[field]);
+}
+function assertMatchingSavedPlans(requested,saved){
+ if(!Array.isArray(saved))throw fail(503,'저장 결과를 확인하지 못했어요. 내 계획에서 확인한 뒤 다시 시도해 주세요.');
+ for(const item of requested){
+  const existing=saved.find(row=>row.position===item.position);
+  if(existing&&!sameSavedPlan(item,existing))throw fail(409,'앞서 저장된 일정과 내용이 달라요. 내 계획에서 저장된 일정을 확인하고 수정해 주세요.');
+ }
 }

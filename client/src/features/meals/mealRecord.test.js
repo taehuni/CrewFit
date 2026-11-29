@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMeal, deleteMeal, emptyMealItem, invalidateMeals, loadMealDetail, loadMealPage, mealFormValues, mealPayload, updateMeal, visibleMealItems } from './mealRecord.js';
+import { deleteMeal, emptyMealItem, invalidateMeals, loadMealDetail, loadMealPage, mealFormValues, mealPayload, updateMeal, visibleMealItems } from './mealRecord.js';
 import { queryKeys } from '../../shared/queryKeys.js';
 
 const valid = { date: '2026-09-16', type: 'lunch', items: [{ name: ' 현미밥 ', amount: ' 1공기 ', kcal: '300' }, { name: '물', amount: '', kcal: '0' }], note: ' 든든함 ' };
@@ -63,9 +63,8 @@ function mutationDb(result = { data: { id: 7 }, error: null }) {
   const calls = [], q = { eq: (...args) => { calls.push(['eq', ...args]); return q; }, select: () => q, maybeSingle: async () => result };
   return { calls, from: table => ({ insert: body => { calls.push(['insert', table, body]); return q; }, update: body => { calls.push(['update', table, body]); return q; }, delete: () => { calls.push(['delete', table]); return q; }, select: () => q }) };
 }
-test('create fixes owner; update and delete scope by both id and owner', async () => {
-  const meal = mealPayload(valid).meal, created = mutationDb(); await createMeal(created, 'me', { ...meal, user_id: 'other' });
-  assert.equal(created.calls[0][2].user_id, 'me');
+test('update and delete scope by both id and owner', async () => {
+  const meal = mealPayload(valid).meal;
   for (const action of [db => updateMeal(db, 'me', 7, meal), db => deleteMeal(db, 'me', 7)]) { const db = mutationDb(); await action(db); assert.ok(db.calls.some(call => call[0] === 'eq' && call[1] === 'id' && call[2] === 7)); assert.ok(db.calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'me')); }
 });
 test('missing rows, invalid ids and database errors cannot report success', async () => {

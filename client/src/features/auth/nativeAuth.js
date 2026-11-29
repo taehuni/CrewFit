@@ -9,6 +9,7 @@ const EMAIL_TTL = 60 * 60 * 1000;
 
 export function createNativeAuth({ auth, storage, open, close, navigate, now = Date.now }) {
   let exchanging = false;
+  const received = new Set();
   return {
     async start(next) {
       if (exchanging) return;
@@ -43,7 +44,9 @@ export function createNativeAuth({ auth, storage, open, close, navigate, now = D
       try { url = new URL(raw); } catch { return false; }
       const kind = { '/google': 'google', '/email': 'email', '/recovery': 'recovery' }[url.pathname];
       if (url.protocol !== 'com.crewfit.app:' || url.hostname !== 'auth' || !kind) return false;
+      if (received.has(raw)) return true;
       if (exchanging) return true;
+      received.add(raw);
       let pending;
       try { pending = JSON.parse(storage.getItem(KEY)); } catch { /* invalid pending state */ }
       const failedPath = kind === 'recovery' ? '/forgot?nativeAuth=failed' : kind === 'email' ? '/verify-email?nativeAuth=failed' : '/login?nativeAuth=failed';

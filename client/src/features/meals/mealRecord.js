@@ -75,15 +75,30 @@ export async function loadMealDetail(db, userId, id) {
   if (error) throw error;
   return data || null;
 }
-export async function createMeal(db, userId, meal) {
-  const { data, error } = await db.from('meals').insert({ ...meal, user_id: userId }).select('id').maybeSingle();
-  if (error?.code === '23505' && meal.source_meal_plan_id) {
-    const existing = await db.from('meals').select('id').eq('user_id', userId).eq('source_meal_plan_id', meal.source_meal_plan_id).maybeSingle();
-    if (existing.error) throw existing.error;
-    if (existing.data) return existing.data.id;
+function comparableMeal(meal) {
+  return {
+    eaten_on: meal.eaten_on, meal_type: meal.meal_type,
+    items: Array.isArray(meal.items) ? meal.items.map(item => ({ name: item.name, amount: item.amount ?? null, kcal: item.kcal ?? null })) : null,
+    note: typeof meal.note === 'string' ? meal.note.trim() || null : null,
+    source_meal_plan_id: typeof meal.source_meal_plan_id === 'string' ? meal.source_meal_plan_id.toLowerCase() || null : null,
+  };
+}
+export async function createMeal(db, userId, meal, requestId) {
+  if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId || '')) {
+    throw new Error('식단 저장 요청을 확인하지 못했어요. 식단 목록에서 다시 시작해 주세요.');
   }
-  if (error) throw error;
-  if (!data) throw new Error('식단 저장 결과를 확인하지 못했어요.');
+  const payload = comparableMeal(meal);
+  // The database derives ownership from auth.uid(), not this client argument.
+  // Keep the same request ID until the result is confirmed, including retries.
+  const { data, error } = await db.rpc('create_meal_once', { p_request_id: requestId, p_meal: { ...payload, expected_user_id: userId } });
+  if (error) {
+    if (['PGRST202', '42883'].includes(error.code)) throw Object.assign(new Error('식단 저장 연결을 준비 중이에요. 입력 내용은 유지됩니다. 잠시 후 다시 시도해 주세요.'), { code: 'meal_save_unavailable' });
+    throw error;
+  }
+  if (!data || !validMealId(data.id) || data.user_id !== userId) throw new Error('식단 저장 결과를 확인하지 못했어요.');
+  if (JSON.stringify(comparableMeal(data)) !== JSON.stringify(payload)) {
+    throw Object.assign(new Error('앞선 저장이 완료된 기록이 있어요. 저장된 기록에서 확인하고 수정해 주세요.'), { code: 'meal_save_conflict', existingId: String(data.id) });
+  }
   return data.id;
 }
 export async function updateMeal(db, userId, id, meal) {

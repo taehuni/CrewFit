@@ -49,12 +49,12 @@ test('editing preserves seconds, null distance and unrelated details; clearing l
     assert.deepEqual(p.errors, {}); assert.equal(p.activity.distance_m, null);
   }
 });
-test('four added sports save through one own-user activities insert, never a gym RPC', async () => {
+test('four added sports save through the owner-checked activity RPC without exercise sets', async () => {
   for (const sport of ['walking', 'cycling', 'swimming', 'other']) {
     let inserted;
-    const db = { from(table) { assert.equal(table, 'activities'); return { insert: row => { inserted = row; return {select: columns=>{assert.equal(columns,'id');return {single:async()=>({data:{id:12}})};}}; } }; } };
-    assert.equal(await saveActivity(db, 'owner', activityPayload({ ...base, sport, distance: '1000', lapCount: '20' })),12);
-    assert.equal(inserted.user_id, 'owner'); assert.equal(inserted.sport, sport);
+    const db={rpc:async(name,args)=>{assert.equal(name,'create_activity_once');assert.deepEqual(args.p_sets,[]);inserted=args.p_activity;return {data:{activity:{...inserted,id:'12',user_id:'owner'},sets:[]}};}};
+    assert.equal(await saveActivity(db, 'owner', activityPayload({ ...base, sport, distance: '1000', lapCount: '20' }),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'12');
+    assert.equal(inserted.expected_user_id, 'owner'); assert.equal(inserted.sport, sport);
     if (sport === 'swimming') assert.equal(inserted.details.lap_count, 20);
   }
 });

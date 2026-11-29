@@ -21,7 +21,7 @@ export default function HomeView({ log, days, today, offset, onWeekChange }) {
   return (
     <div className="home-workspace">
       <header className="home-heading">
-        <div><span className="section-eyebrow">하루하루, 나의 페이스로</span><h1>내 운동</h1></div>
+        <div><h1>내 운동</h1></div>
         <Link to="/activities/new" className="btn btn-primary home-record-link"><span aria-hidden="true">＋</span> 운동 기록하기</Link>
       </header>
 
@@ -35,10 +35,7 @@ export default function HomeView({ log, days, today, offset, onWeekChange }) {
           </div>
         </div>
         {emptyWeek ? <div className="home-week-empty">
-          <h3>{offset === 0 ? '이번 주 첫 운동을 남겨 보세요' : '이 주에 기록한 운동이 없어요'}</h3>
-          <p>짧은 산책도 좋아요. 기록을 남기면 거리와 운동 시간이 여기에 모여요.</p>
-          <div className="home-empty-actions"><Link className="btn btn-primary" to="/activities/new">운동 기록하기</Link><Link className="btn btn-ghost" to="/coach?view=plans">운동 계획 보기</Link></div>
-          {!log.data.goals?.length && <Link className="home-empty-goal" to="/goals">꾸준히 이어갈 목표 정하기 ↗</Link>}
+          <p>{offset === 0 ? '이번 주 운동 기록이 없어요.' : '이 주에 기록한 운동이 없어요.'}</p>
         </div> : <dl className="home-totals" aria-label="주간 운동 합계" aria-busy={log.isPending}>
           <div><dt>운동 횟수</dt><dd><strong>{totals ? totals.activity_count : '—'}</strong><span>회</span></dd></div>
           <div><dt>총 거리</dt><dd><strong>{totals ? (totals.distance_m / 1000).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—'}</strong><span>km</span></dd></div>

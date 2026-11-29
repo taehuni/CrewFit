@@ -209,8 +209,8 @@
 .feed-side-card small { display:block; font-size:.75rem; color:var(--ink-2); margin-top:5px; line-height:1.7; }
 .feed-side-empty p { font-size:.875rem; }
 .feed-side-empty .btn { margin-top:18px; width:100%; }
-.feed-side-record { background:#edf3e9; border-color:#d8e2d2; }
-.feed-side-record p { color:#52664d; font-size:.8125rem; line-height:1.9; margin:12px 0 22px; }
+.feed-side-record { background:#fff; border-color:var(--line); }
+.feed-side-record p { color:var(--ink-2); font-size:.8125rem; line-height:1.7; margin:8px 0 16px; }
 .feed-side-record .btn { width:100%; }
 .feed-side-secondary { display:block; text-align:center; font-size:.75rem; margin-top:16px; color:#48614d; }
 .feed-side-footnote { color:var(--ink-2); font-size:.75rem; line-height:1.9; padding:0 8px; }

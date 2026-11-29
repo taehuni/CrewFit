@@ -13,6 +13,7 @@ import { isMobileTrackingDevice } from '../features/tracking/device.js';
 import {NotificationLink} from '../features/social/index.js';
 import {MemberAvatar} from './CommunityMedia.jsx';
 import NativeTrackingBanner from '../features/tracking/NativeTrackingBanner.jsx';
+import {NativeTrackingProvider} from '../features/tracking/NativeTrackingStatus.jsx';
 
 const TABS = [
   { to: '/home', paths: ['/home', '/goals'], label: '홈', d: 'M3 11.5 12 4l9 7.5M5 10v10h14V10' },
@@ -45,7 +46,7 @@ export function WorkspaceFrame({ nickname, number,userId }) {
   const [community,setCommunity]=useState(()=>{try{return localStorage.getItem('crewfit-community')==='/crews'?'/crews':'/feed';}catch{return '/feed';}});
   useEffect(()=>{if(pathname==='/crews'||pathname==='/feed'){setCommunity(pathname);try{localStorage.setItem('crewfit-community',pathname);}catch{}}},[pathname]);
   return (
-    <div className="workspace" data-device={isMobileTrackingDevice(navigator) ? 'mobile' : 'desktop'}>
+    <NativeTrackingProvider key={userId} userId={userId}><div className="workspace" data-device={isMobileTrackingDevice(navigator) ? 'mobile' : 'desktop'}>
       <a href="#main" className="skip-link">본문으로 건너뛰기</a>
       <header className="ws-header">
         <Link to="/home" className="ws-brand" aria-label="CrewFit 홈"><Wordmark /></Link>
@@ -67,7 +68,7 @@ export function WorkspaceFrame({ nickname, number,userId }) {
         </Link>
       </header>
       <main id="main" className="ws-main" tabIndex={-1}><NativeTrackingBanner key={userId} userId={userId}/>{((pathname==='/feed'||pathname.startsWith('/feed/'))||pathname.startsWith('/crews'))&&<nav className="community-tabs" aria-label="커뮤니티 메뉴"><Link to="/feed" aria-current={(pathname==='/feed'||pathname.startsWith('/feed/'))?'page':undefined}>피드</Link><Link to="/crews" aria-current={pathname.startsWith('/crews')?'page':undefined}>크루</Link></nav>}<Outlet /></main>
-    </div>
+    </div></NativeTrackingProvider>
   );
 }
 

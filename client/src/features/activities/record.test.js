@@ -42,15 +42,16 @@ test('gym validates sets and numbers each exercise case-insensitively', () => {
     assert.ok(Object.keys(activityPayload({...base, sport:'gym', sets}).errors).length);
   }
 });
-test('running uses own-user insert; gym uses single transaction RPC; errors propagate', async () => {
-  let inserted, rpc;
-  const db = { from: table => { assert.equal(table, 'activities'); return {insert: row => { inserted = row; return {select: columns => {assert.equal(columns,'id');return {single:async()=>({data:{id:42}})};}}; }}; },
-    rpc: async (...args) => { rpc = args; return {data:1}; } };
-  assert.equal(await saveActivity(db, 'user-a', activityPayload(base)),42);
-  assert.equal(inserted.user_id, 'user-a');
+test('running and gym use the same owner-checked transactional save request', async () => {
+  let rpc;
+  const request='11111111-1111-4111-8111-111111111111';
+  const db={rpc:async(...args)=>{rpc=args;return {data:{activity:{...args[1].p_activity,id:'42',user_id:'user-a'},sets:args[1].p_sets}};}};
+  assert.equal(await saveActivity(db, 'user-a', activityPayload(base),request),'42');
+  assert.equal(rpc[1].p_activity.expected_user_id,'user-a');
   const gym = activityPayload({...base, sport:'gym', sets:[{name:'Squat',reps:'10',weight:'0'}]});
-  assert.equal(await saveActivity(db, 'user-a', gym),1);
-  assert.equal(rpc[0], 'save_gym_activity');
+  assert.equal(await saveActivity(db, 'user-a', gym,request),'42');
+  assert.equal(rpc[0], 'create_activity_once');
+  assert.equal(rpc[1].p_request_id,request);
   assert.equal(rpc[1].p_sets.length, 1);
-  await assert.rejects(saveActivity({rpc:async()=>({error:new Error('offline')})}, 'user-a', gym), /offline/);
+  await assert.rejects(saveActivity({rpc:async()=>({error:new Error('offline')})}, 'user-a', gym,request), /offline/);
 });

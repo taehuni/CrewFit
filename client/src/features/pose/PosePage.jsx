@@ -10,8 +10,8 @@ import {createRepCounter} from './poseAnalysis.js';
 import {analyzeExercise,createExerciseFeedback} from './exerciseAnalysis.js';
 import {EXERCISE_GUIDES,getExerciseGuide} from './exerciseGuides.js';
 import {useAuth} from '../auth/index.js';
-import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {buildPoseSession,savePoseSession,listPoseSessions,poseToday} from './poseSessions.js';
+import {useInfiniteQuery,useQueryClient} from '@tanstack/react-query';
+import {buildPoseSession,savePoseSession,listPoseSessionPage,poseToday} from './poseSessions.js';
 import {createPoseScreenLock} from './poseScreenLock.js';
 import useLeaveGuard from '../../shared/useLeaveGuard.jsx';
 import {api} from '../../shared/api.js';
@@ -54,7 +54,8 @@ function PoseMeasurement({historyOnly=false}){
  }
 
  const [result,setResult]=useState(null),[saveState,setSaveState]=useState('idle'),[saveError,setSaveError]=useState('');
- const history=useQuery({queryKey:['pose-sessions',user?.id],queryFn:()=>listPoseSessions({limit:20,expectedUserId:user.id}),enabled:!!user?.id,retry:(count,error)=>!storageUnavailable(error)&&count<2});
+ const history=useInfiniteQuery({queryKey:['pose-sessions',user?.id,'history'],initialPageParam:null,queryFn:({pageParam,signal})=>listPoseSessionPage({before:pageParam,expectedUserId:user.id,signal}),getNextPageParam:page=>page.nextCursor??undefined,enabled:!!user?.id,retry:(count,error)=>!storageUnavailable(error)&&count<2});
+ const historyRows=[...new Map((history.data?.pages??[]).flatMap(page=>page.sessions).map(row=>[row.id,row])).values()];
  useEffect(()=>{if(location.hash==='#pose-history-title')document.getElementById('pose-history-title')?.scrollIntoView({block:'start'});},[location.hash,history.isPending]);
  const video=useRef(null),canvas=useRef(null),session=useRef(null),generation=useRef(0),counter=useRef(createRepCounter()),measuring=useRef(false),trackedSide=useRef(null);
  const initialExercise=new URLSearchParams(location.search).get('exercise');
@@ -260,9 +261,12 @@ function PoseMeasurement({historyOnly=false}){
    </aside>;
  const HistoryHeading=historyOnly?'h1':'h2';
  const historyPanel=<section className="pose-history" aria-labelledby="pose-history-title"><div className="pose-history-heading"><div><HistoryHeading id="pose-history-title">지난 자세 측정</HistoryHeading></div><button className="btn" disabled={history.isFetching} onClick={()=>history.refetch()}>{history.isFetching?'불러오는 중…':'새로고침'}</button></div>
-   {history.isPending?<p role="status">저장한 결과를 불러오고 있어요.</p>:history.isError?<p className="pose-error" role="alert">{storageUnavailable(history.error)?'지금은 지난 결과를 불러올 수 없어요. 잠시 후 새로고침해 주세요.':'지난 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'}</p>:!history.data?.length?<div className="pose-history-empty">저장한 측정이 없어요.</div>:<div className="pose-history-list">{history.data.map(row=><PoseHistoryCard key={row.id} row={row}/>)}</div>}
+   <p className="pose-history-context">촬영 조건에 따라 결과가 달라지며, 확인 신호가 없어도 올바른 자세를 뜻하지 않아요.</p>
+   {history.isPending?<p role="status">저장한 결과를 불러오고 있어요.</p>:!historyRows.length&&!history.isError?<div className="pose-history-empty">저장한 측정이 없어요.</div>:<div className="pose-history-list">{historyRows.map(row=><PoseHistoryCard key={row.id} row={row}/>)}</div>}
+   {history.isError&&<p className="pose-error" role="alert">{storageUnavailable(history.error)?'지금은 지난 결과를 불러올 수 없어요. 잠시 후 새로고침해 주세요.':history.isFetchNextPageError?'이전 결과를 불러오지 못했어요. 다시 눌러 확인해 주세요.':'지난 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'}</p>}
+   {history.hasNextPage&&<button type="button" className="btn btn-ghost" disabled={history.isFetching} onClick={()=>history.fetchNextPage()}>{history.isFetchingNextPage?'불러오는 중…':history.isFetchNextPageError?'이전 결과 다시 불러오기':'이전 측정 더보기'}</button>}
   </section>;
- if(historyOnly)return <div className="pose-page">{guardDialog}<Link className="pose-back" to="/pose">← 운동 선택으로</Link>{historyPanel}</div>;
+ if(historyOnly)return <div className="pose-page pose-history-page">{guardDialog}<Link className="pose-back" to="/pose">← 운동 선택으로</Link>{historyPanel}</div>;
  return <div className={`pose-page ${!active&&status!=='ended'?'pose-idle':''} ${active?'pose-active':''} ${status==='ready'?'pose-preparing':''} ${status==='ended'?'pose-ended':''} ${status==='running'||status==='calibrating'||countdown!==null||aiBusy?'pose-focused':''}`}>
   {guardDialog}
   <Link className="pose-back" to="/coach">← 코칭으로</Link>
@@ -285,5 +289,5 @@ function PoseIllustration({exercise,front}){
 function PoseHistoryCard({row}){
  const generic=row.view==='auto'||row.view==='manual';
  const guide=generic?{label:row.exercise_label||visionCriteria(row.exercise)?.label||'운동',viewLabel:row.view==='manual'?'이름·시간 기록':'사진 기반 관찰'}:getExerciseGuide(row.exercise,row.view);
- return <article className="pose-history-card"><div className="pose-history-heading"><div><time>{row.measured_on}</time><h3>{guide.label} <small>{guide.viewLabel}</small></h3></div><strong>{row.reps===null?(generic?'횟수 미측정':'정면 관찰'):`${row.reps}회`}</strong></div><p>{Math.floor(row.duration_seconds/60)>0?`${Math.floor(row.duration_seconds/60)}분 `:''}{row.duration_seconds%60}초 관찰</p>{row.observations?.length?<ul>{row.observations.map(item=><li key={item.key}><strong>{item.label}</strong><p>{item.message}</p></li>)}</ul>:<p>{generic?'저장된 자세 관찰 없음 · 올바른 자세라는 판정은 아니에요.':'지속된 확인 신호 없음 · 올바른 자세라는 판정은 아니에요.'}</p>}<small>촬영 조건에 영향을 받는 참고 결과예요.</small><PoseVideo sessionId={row.id}/></article>;
+ return <article className="pose-history-card"><time dateTime={row.measured_on}>{row.measured_on}</time><div className="pose-history-card-head"><h3>{guide.label}</h3>{row.reps!==null&&<strong>{row.reps}<small>회</small></strong>}</div><p className="pose-history-meta">{guide.viewLabel} · {Math.floor(row.duration_seconds/60)>0?`${Math.floor(row.duration_seconds/60)}분 `:''}{row.duration_seconds%60}초{row.view==='manual'?' 기록':' 관찰'}</p>{row.observations?.length?<ul>{row.observations.map(item=><li key={item.key}><strong>{item.label}</strong><p>{item.message}</p></li>)}</ul>:<p className="pose-history-observation">{row.view==='manual'?'이름·시간만 기록':generic?'저장된 자세 관찰 없음':'기록된 확인 신호 없음'}</p>}<PoseVideo sessionId={row.id} compact/></article>;
 }

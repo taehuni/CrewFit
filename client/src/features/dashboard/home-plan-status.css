@@ -3,3 +3,8 @@
 .home-today-plan .home-plan-progress a{display:inline-flex;align-items:center;min-height:44px;color:#315c46;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 .home-today-plan .home-plan-connection-error{margin-top:8px;flex-wrap:wrap}
 .home-today-plan .home-plan-connection-error button{white-space:normal;text-align:left}
+.home-today-plan.home-today-plan-empty{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0 18px;margin-bottom:24px}
+.home-today-plan-empty .home-today-dot{display:none}
+.home-today-plan-empty .home-plan-empty{align-items:center;flex-direction:row;flex-wrap:wrap;gap:4px 16px;margin-top:4px}
+.home-today-plan-empty .home-plan-empty p{margin:0;color:var(--ink-2)}
+.home-today-plan-empty .home-plan-empty>a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;white-space:normal}

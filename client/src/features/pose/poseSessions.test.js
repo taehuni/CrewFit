@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildPoseSession,normalizePoseObservations,savePoseSession,listPoseSessions} from './poseSessions.js';
+import {buildPoseSession,normalizePoseObservations,savePoseSession,listPoseSessions,listPoseSessionPage,poseSessionCursor} from './poseSessions.js';
 const id='1c74fca0-7dab-4015-a34d-250da7e37555';
 const valid=()=>({id,measured_on:'2026-11-04',exercise:'squat',view:'side',reps:3,duration_seconds:25,observations:[]});
 function mock(results,user='owner'){
  const calls=[];
  const chain={};
- for(const method of ['insert','select','eq','order','limit'])chain[method]=(...args)=>{calls.push([method,...args]);return chain;};
+ for(const method of ['insert','select','eq','order','limit','or','abortSignal'])chain[method]=(...args)=>{calls.push([method,...args]);return chain;};
  chain.single=async()=>results.shift();
  chain.then=(resolve,reject)=>Promise.resolve(results.shift()).then(resolve,reject);
  return {calls,auth:{getUser:async()=>({data:{user:user?{id:user}:null}})},from:table=>{calls.push(['from',table]);return chain;}};
@@ -86,4 +86,36 @@ test('history refuses changed account before querying to prevent cross-account c
  assert.equal(client.calls.length,0);
  const matching=mock([{data:[valid()],error:null}],'owner');
  assert.equal((await listPoseSessions({client:matching,expectedUserId:'owner'})).length,1);
+});
+
+test('history page exposes a stable three-key cursor only when another result exists',async()=>{
+ const rows=Array.from({length:21},(_,index)=>({...valid(),id:`12345678-1234-4234-8234-${String(30-index).padStart(12,'0')}`,created_at:'2026-11-04T12:00:00.000000+00:00'}));
+ const client=mock([{data:rows}]);
+ const first=await listPoseSessionPage({client,expectedUserId:'owner'});
+ assert.equal(first.sessions.length,20);
+ assert.deepEqual(first.nextCursor,{measured_on:rows[19].measured_on,created_at:rows[19].created_at,id:rows[19].id});
+ assert.ok(client.calls.some(call=>call[0]==='limit'&&call[1]===21));
+ const next=mock([{data:[rows[20]]}]);
+ const signal=new AbortController().signal;
+ const last=await listPoseSessionPage({client:next,before:first.nextCursor,expectedUserId:'owner',signal});
+ assert.equal(last.sessions[0].id,rows[20].id);
+ assert.equal(last.nextCursor,null);
+ assert.equal(next.calls.find(call=>call[0]==='or')[1],`measured_on.lt.${rows[19].measured_on},and(measured_on.eq.${rows[19].measured_on},created_at.lt.${rows[19].created_at}),and(measured_on.eq.${rows[19].measured_on},created_at.eq.${rows[19].created_at},id.lt.${rows[19].id})`);
+ assert.ok(next.calls.some(call=>call[0]==='abortSignal'&&call[1]===signal));
+});
+test('pagination retains owner and cursor filters in the older schema fallback',async()=>{
+ const cursor={measured_on:'2026-11-04',created_at:'2026-11-04T12:00:00Z',id};
+ const client=mock([{error:{code:'42703',message:'exercise_label absent'}},{data:[]}]);
+ const page=await listPoseSessionPage({client,before:cursor,expectedUserId:'owner'});
+ assert.deepEqual(page,{sessions:[],nextCursor:null});
+ assert.equal(client.calls.filter(call=>call[0]==='or').length,2);
+ assert.equal(client.calls.filter(call=>call[0]==='eq'&&call[1]==='user_id'&&call[2]==='owner').length,2);
+});
+test('invalid cursor and page size never reach the database',async()=>{
+ const cursor={measured_on:'2026-11-04',created_at:'2026-11-04T12:00:00Z',id};
+ for(const patch of [{id:'bad'},{measured_on:'2026-02-30'},{created_at:'now(),id.gt.any'},{created_at:'2026-13-01T00:00:00Z'}])assert.throws(()=>poseSessionCursor({...cursor,...patch}));
+ const client=mock([]);
+ await assert.rejects(listPoseSessionPage({client,before:{...cursor,id:'bad'}}));
+ await assert.rejects(listPoseSessionPage({client,pageSize:100}));
+ assert.equal(client.calls.length,0);
 });

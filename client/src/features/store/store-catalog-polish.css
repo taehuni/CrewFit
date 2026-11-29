@@ -1,7 +1,7 @@
 .store-page>.store-tabs{margin-bottom:20px}
-.store-page>.store-meal-context{padding:16px 20px;margin-bottom:18px;border-radius:16px;gap:12px}
-.store-page>.store-meal-context h2{font-size:16px;margin:0 0 4px}
-.store-page>.store-meal-context p{font-size:12px}
+.store-meal-return{margin:-8px 0 14px}
+.store-meal-return>a{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--ink-2);font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+.store-meal-return>a:hover{color:var(--ink)}.store-meal-return>a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
 .store-discovery{min-width:0;max-width:680px}
 .store-discovery>div{min-width:0}
 .store-discovery h2{font-size:20px;letter-spacing:-.5px;line-height:1.5;margin:0 0 6px;color:#233d30}
@@ -32,7 +32,6 @@
  .store-catalog-polished .store-filters button{padding:8px 12px;font-size:12px}
 }
 @media(max-width:479px){
- .store-page>.store-meal-context{padding:14px 16px}
  .store-catalog-polished .store-live-grid{gap:10px}
  .store-catalog-polished .store-live-card h3{height:42px;min-height:42px}
  .store-catalog-polished .store-card-body>small{min-height:35.2px}

@@ -67,13 +67,34 @@ export async function savePoseSession(input,{client,expectedUserId}={}){
  if(!same)throw Object.assign(new Error('이 측정은 다른 내용으로 이미 저장되어 있어요. 지난 기록을 확인해 주세요. 현재 결과는 유지됩니다.'),{code:'pose_conflict',status:409});
  return existing.data;
 }
-export async function listPoseSessions({client,limit=20,expectedUserId}={}){
+export function poseSessionCursor(row){
+ const cursor={measured_on:row?.measured_on,created_at:row?.created_at,id:row?.id};
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(cursor.measured_on||'')||!UUID.test(cursor.id||'')
+  ||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(cursor.created_at||'')
+  ||!Number.isFinite(Date.parse(cursor.measured_on))||!Number.isFinite(Date.parse(cursor.created_at))
+  ||new Date(cursor.measured_on+'T00:00:00Z').toISOString().slice(0,10)!==cursor.measured_on)fail();
+ return cursor;
+}
+export async function listPoseSessions({client,limit=20,expectedUserId,before=null,signal}={}){
  if(!Number.isInteger(limit)||limit<1||limit>100)fail();
+ const cursor=before?poseSessionCursor(before):null;
  const db=await connection(client),userId=await currentUser(db);
  if(expectedUserId!==undefined&&userId!==expectedUserId)throw new Error('로그인 계정이 바뀌었어요. 기록을 다시 불러와 주세요.');
- const read=fields=>db.from('pose_sessions').select(fields).eq('user_id',userId).order('measured_on',{ascending:false}).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit);
+ const read=fields=>{
+  let query=db.from('pose_sessions').select(fields).eq('user_id',userId);
+  // All three descending keys are needed: several measurements can share a day/time.
+  if(cursor)query=query.or(`measured_on.lt.${cursor.measured_on},and(measured_on.eq.${cursor.measured_on},created_at.lt.${cursor.created_at}),and(measured_on.eq.${cursor.measured_on},created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
+  query=query.order('measured_on',{ascending:false}).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit);
+  return signal?query.abortSignal(signal):query;
+ };
  let {data,error}=await read(SELECT);
  if(missingLabel(error))({data,error}=await read(LEGACY_SELECT));
  if(error)throw error;
  return data??[];
+}
+export async function listPoseSessionPage({pageSize=20,...options}={}){
+ if(!Number.isInteger(pageSize)||pageSize<1||pageSize>99)fail();
+ const rows=await listPoseSessions({...options,limit:pageSize+1});
+ const sessions=rows.slice(0,pageSize);
+ return {sessions,nextCursor:rows.length>pageSize?poseSessionCursor(sessions.at(-1)):null};
 }

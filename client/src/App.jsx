@@ -13,6 +13,7 @@ import AppShell from './shared/AppShell.jsx';
 import NavigationExperience from './shared/NavigationExperience.jsx';
 import {LeaveGuardProvider} from './shared/useLeaveGuard.jsx';
 import NotFoundPage from './shared/NotFoundPage.jsx';
+import RouteErrorPage from './shared/RouteErrorPage.jsx';
 import {
   AuthProvider, RequireAuth, GuestOnly,
   LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage,
@@ -40,7 +41,7 @@ function AuthLinkEntry({ children }) {
   return children;
 }
 
-const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes />, errorElement: <RouteErrorPage /> }]);
 
 export default function App() {
   return (

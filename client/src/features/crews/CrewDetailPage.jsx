@@ -13,8 +13,13 @@ import CrewStats from './CrewStats.jsx';
 import CrewMark from '../../shared/CrewMark.jsx';
 import { CrewFeed } from '../feed/index.js';
 import {CrewCover,MediaEditor,MemberAvatar} from '../../shared/CommunityMedia.jsx';
+import {ProfileChangesProvider} from '../profile/ProfileChanges.jsx';
 
 export default function CrewDetailPage() {
+  const {user}=useAuth(),{crewId}=useParams();
+  return <ProfileChangesProvider key={`${user.id}:${crewId}`} message="저장하지 않은 크루 대표 사진이 있어요. 저장하지 않고 나갈까요?"><CrewDetailContent/></ProfileChangesProvider>;
+}
+function CrewDetailContent() {
   const [managementTab,setManagementTab]=useState('members');
   const { user } = useAuth(), {crewId} = useParams();
   const query = useQuery({queryKey:queryKeys.crewDetail(user.id,crewId),queryFn:()=>loadCrew(supabase,crewId,user.id),retry:false,staleTime:0});

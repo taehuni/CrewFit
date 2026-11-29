@@ -31,17 +31,16 @@ export default function PublicProfileForm({ userId, profile, mode="all" }) {
     } catch (cause) { setError(cause.message); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <section className="card stack profile-settings" aria-labelledby={"public-profile-title-"+mode}>
+  return <section className={'card stack profile-settings'+(mode==='privacy'?' profile-privacy-card':'')} aria-labelledby={"public-profile-title-"+mode}>
     <h2 id={"public-profile-title-"+mode}>{mode==='nickname'?'활동 닉네임':mode==='privacy'?'공개 범위':'닉네임과 공개 설정'}</h2>
     <form className="form" onSubmit={submit}>
       {mode!=='privacy'&&<Field id="profile-nickname" label="닉네임" value={form.nickname} maxLength={20} required disabled={busy} onChange={event => change('nickname', event.target.value)} />}
-      {mode!=='nickname'&&<><label className="field">운동 기록 공개 범위<select value={form.activity_visibility} disabled={busy} onChange={event => change('activity_visibility', event.target.value)}>{Object.entries(RECORD_VISIBILITY).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <p className="muted">같은 크루원은 가입이 승인된 회원을 뜻해요. 이미 글에 첨부한 기록은 글의 공개 범위로도 공유됩니다. GPS 경로는 회원 페이지에 표시하지 않아요.</p>
-      <label className="profile-checkbox"><input type="checkbox" checked={form.show_crews} disabled={busy} onChange={event => change('show_crews', event.target.checked)} />가입 크루를 다른 회원에게 공개</label>
-      <p className="muted">끄더라도 같은 크루원은 함께 가입한 크루를 볼 수 있어요. 실명·지역·선호 요일은 공개 카드에 표시하지 않아요.</p></>}
+      {mode!=='nickname'&&<><div className="profile-privacy-choice"><label className="field">운동 기록 공개 범위<select aria-describedby={'record-privacy-help-'+mode} value={form.activity_visibility} disabled={busy} onChange={event => change('activity_visibility', event.target.value)}>{Object.entries(RECORD_VISIBILITY).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <p id={'record-privacy-help-'+mode} className="muted">같은 크루원은 가입이 승인된 회원을 뜻해요. 이미 글에 첨부한 기록은 글의 공개 범위로도 공유됩니다. GPS 경로는 회원 페이지에 표시하지 않아요.</p></div>
+      <div className="profile-privacy-choice"><label className="profile-checkbox"><input type="checkbox" aria-describedby={'crew-privacy-help-'+mode} checked={form.show_crews} disabled={busy} onChange={event => change('show_crews', event.target.checked)} />가입 크루를 다른 회원에게 공개</label>
+      <p id={'crew-privacy-help-'+mode} className="muted">끄더라도 같은 크루원은 함께 가입한 크루를 볼 수 있어요. 실명·지역·선호 요일은 공개 카드에 표시하지 않아요.</p></div></>}
       <FormMessage>{error}</FormMessage><FormMessage tone="ok">{message}</FormMessage>
-      <Button type="submit" disabled={busy}>{busy ? '저장 중…' : mode==='nickname'?'닉네임 저장':mode==='privacy'?'공개 설정 저장':'프로필 설정 저장'}</Button>
+      <div className="profile-settings-footer"><Link to={`/users/${userId}`}>내 회원 페이지 보기</Link><Button type="submit" disabled={busy}>{busy ? '저장 중…' : mode==='nickname'?'닉네임 저장':mode==='privacy'?'공개 설정 저장':'프로필 설정 저장'}</Button></div>
     </form>
-    <Link to={`/users/${userId}`}>내 회원 페이지 보기</Link>
   </section>;
 }

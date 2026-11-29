@@ -9,6 +9,7 @@ export default function MealForm({ today, initialValues, editing = false, onSave
   const [form, setForm] = useState(() => initialValues || { date: today, type: 'breakfast', items: [emptyMealItem()], note: '' });
   const { leaveGuard, markSaved } = useUnsavedForm(form);
   const [errors, setErrors] = useState({}), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
+  const [savedConflict, setSavedConflict] = useState(null);
   const lock = useRef(false), formRef = useRef(null);
   const change = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
   const changeItem = (index, key, value) => setForm(previous => ({ ...previous, items: previous.items.map((item, i) => i === index ? { ...item, [key]: value } : item) }));
@@ -16,14 +17,18 @@ export default function MealForm({ today, initialValues, editing = false, onSave
     event.preventDefault();
     if (lock.current) return;
     const result = mealPayload(form);
-    setErrors(result.errors); setMessage('');
+    setErrors(result.errors); setMessage(''); setSavedConflict(null);
     if (Object.keys(result.errors).length) {
       requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
       return;
     }
     lock.current = true; setBusy(true);
     try { await onSave(result.meal, markSaved); }
-    catch (failure) { setMessage(failure?.code === 'not_found' ? '기록이 삭제되었거나 수정할 수 없어요. 입력 내용은 유지됩니다.' : '저장 결과를 확인하지 못했어요. 입력 내용은 유지됩니다. 연결 상태를 확인하고 다시 시도해 주세요.'); }
+    catch (failure) {
+      if (failure?.code === 'meal_save_conflict') { setMessage(failure.message); setSavedConflict(failure.existingId); }
+      else if (failure?.code === 'meal_save_unavailable') setMessage(failure.message);
+      else setMessage(failure?.code === 'not_found' ? '기록이 삭제되었거나 수정할 수 없어요. 입력 내용은 유지됩니다.' : '저장 결과를 확인하지 못했어요. 입력 내용은 유지됩니다. 연결 상태를 확인하고 다시 시도해 주세요.');
+    }
     finally { lock.current = false; setBusy(false); }
   }
   return <div className="meal-form-page">{leaveGuard}
@@ -42,7 +47,7 @@ export default function MealForm({ today, initialValues, editing = false, onSave
         <Button variant="ghost" disabled={form.items.length >= 30} onClick={() => change('items', [...form.items, emptyMealItem()])}>＋ 음식 추가</Button>
       </section>
       <div className="field"><label htmlFor="meal-note">메모 <span className="meal-optional">선택</span></label><textarea id="meal-note" rows="4" maxLength="1000" placeholder="식사 후 느낌이나 남겨둘 내용" value={form.note} onChange={e => change('note', e.target.value)} aria-invalid={errors.note ? true : undefined} aria-describedby={errors.note ? 'meal-note-error' : undefined} />{errors.note && <p id="meal-note-error" className="field-error">{errors.note}</p>}</div>
-      <FormMessage>{message}</FormMessage><div className="meal-actions"><Button type="submit" disabled={busy}>{busy ? '저장 중…' : editing ? '수정 저장하기' : '식단 저장하기'}</Button>{!busy && <Link to={cancelTo}>취소</Link>}</div>
+      <FormMessage>{message}</FormMessage>{savedConflict&&<Link className="btn btn-ghost" to={'/meals/'+savedConflict}>저장된 기록 확인·수정</Link>}<div className="meal-actions"><Button type="submit" disabled={busy}>{busy ? '저장 중…' : editing ? '수정 저장하기' : '식단 저장하기'}</Button>{!busy && <Link to={cancelTo}>취소</Link>}</div>
     </fieldset></form>
   </div>;
 }
