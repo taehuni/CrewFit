@@ -204,6 +204,11 @@
 .pose-layout+.pose-selection{margin-top:20px}
 .pose-entry-settings{margin-top:18px}
 .pose-vision-layout[hidden]{display:none}
+.pose-camera-recovery{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.pose-camera-recovery>.pose-error{flex-basis:100%;margin:0}
+.pose-camera-recovery>.btn{min-width:0;white-space:normal}
+.pose-feedback>h2[tabindex]{scroll-margin-top:100px}
+.pose-feedback>h2[tabindex]:focus-visible{outline:3px solid #ec6b32;outline-offset:4px;border-radius:4px}
 .pose-vision-layout>.pose-studio{scroll-margin-top:100px}
 .pose-vision-layout>.pose-studio:focus-visible{outline:3px solid #ec6b32;outline-offset:4px}
 .pose-idle .pose-placeholder{gap:8px;padding:14px}
