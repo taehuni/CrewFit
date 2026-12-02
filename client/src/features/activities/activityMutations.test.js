@@ -28,7 +28,18 @@ test('edit validates seconds and total integer overflow without loosening creati
   for(const seconds of ['','-1','60','0.5']) assert.ok(activityPayload({...activityFormValues(detail),seconds},{editing:true}).errors.seconds);
   assert.ok(activityPayload({...activityFormValues(detail),minutes:'35791394',seconds:'48'},{editing:true}).errors.minutes);
   const create={sport:'running',date:'2026-09-14',minutes:'0',distance:'',note:'',sets:[]};
-  assert.ok(activityPayload(create).errors.minutes);assert.ok(activityPayload(create).errors.distance);
+  assert.ok(activityPayload(create).errors.minutes);assert.equal(activityPayload(create).errors.distance,undefined);
+  assert.equal(activityPayload({...create,minutes:'10'}).activity.distance_m,null);
+});
+test('time-only gym edit uses the details-aware RPC; records with sets keep the legacy RPC', async () => {
+  let args;
+  const minimal={activity:{id:8,sport:'gym',performed_on:'2026-11-30',duration_sec:600,distance_m:null,note:null,details:{exercise_label:'랫 풀다운'}},sets:[]};
+  const payload=activityPayload(activityFormValues(minimal),{editing:true});
+  await updateActivity({rpc:async(...values)=>{args=values;return {data:8};}},'owner','8',payload);
+  assert.equal(args[0],'update_gym_activity_record');assert.deepEqual(args[1].p_sets,[]);assert.deepEqual(args[1].p_details,{exercise_label:'랫 풀다운'});
+  await updateActivity({rpc:async(...values)=>{args=values;return {data:7};}},'owner','7',activityPayload(activityFormValues(detail),{editing:true}));
+  assert.equal(args[0],'update_gym_activity');assert.equal(args[1].p_details,undefined);
+  await assert.rejects(updateActivity({rpc:async()=>({error:{code:'22008',message:'record_date_in_future'}})},'owner','8',payload),e=>e.code==='activity_date_future');
 });
 test('running update uses only mutable columns and own-id/sport filters', async () => {
   const db=mutationDb();

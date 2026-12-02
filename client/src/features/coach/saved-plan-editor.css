@@ -16,6 +16,24 @@
 .saved-plan-editor input,.saved-plan-editor select,.saved-plan-editor textarea,.nutrition-preferences input,.nutrition-preferences select{font-size:16px}
 @media(max-width:959px){.nutrition-saved .saved-plan-layout{display:flex;flex-direction:column;gap:16px}.nutrition-saved .saved-plan-calendar,.nutrition-saved .saved-plan-day{width:100%}}
 @media(max-width:420px){.saved-plan-editor{padding:14px}.saved-plan-editor-fields{grid-template-columns:minmax(0,1fr)}}
+/* Schedule first in DOM and on narrow screens; on wide screens the existing grid
+   places it left with the calendar right, so reading/Tab order matches. */
+.saved-plan-calendar .plan-calendar{padding:8px}
+.saved-plan-calendar .plan-calendar-head{margin-bottom:2px}
+.saved-plan-calendar .plan-calendar-head button{width:40px;height:40px}
+.saved-plan-calendar .plan-calendar-week span{padding:4px 0}
+.saved-plan-calendar .plan-calendar-days{gap:1px}
+.saved-plan-calendar .plan-calendar-days button{min-height:40px;gap:3px;border-radius:10px}
+.saved-plan-calendar .plan-calendar-footer{margin-top:6px;padding-top:4px}
+.saved-plan-calendar,.saved-plan-day{min-width:0}
+.saved-plan-refresh,.saved-plan-error{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-radius:12px;background:#f3f6ef;font-size:14px;line-height:1.6}
+.saved-plan-error{background:#fbefe9;color:#7a3a22}
+.saved-plan-refresh>p,.saved-plan-error>p{margin:0;flex:1 1 220px;min-width:0}
+.saved-plan-refresh>.btn,.saved-plan-error>.btn{min-height:44px;white-space:normal}
+.calendar-plan-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.calendar-plan-tools>.calendar-export-panel{flex-basis:100%;min-width:0}
+.calendar-export-item[data-return-focus]{border-left:3px solid #df632a;padding-left:10px}
+.calendar-export-item small{display:block;color:#6e796a;font-size:12px}
 /* Editors must fit their card, not just the device viewport. */
 .saved-plan-editor{container-type:inline-size}
 .saved-plan-editor :is(input,select,textarea){display:block;min-height:48px;padding:12px;border:1px solid #d4ded7;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.5}

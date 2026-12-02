@@ -40,7 +40,9 @@ export default function PublicProfileForm({ userId, profile, mode="all" }) {
       <div className="profile-privacy-choice"><label className="profile-checkbox"><input type="checkbox" aria-describedby={'crew-privacy-help-'+mode} checked={form.show_crews} disabled={busy} onChange={event => change('show_crews', event.target.checked)} />가입 크루를 다른 회원에게 공개</label>
       <p id={'crew-privacy-help-'+mode} className="muted">끄더라도 같은 크루원은 함께 가입한 크루를 볼 수 있어요. 실명·지역·선호 요일은 공개 카드에 표시하지 않아요.</p></div></>}
       <FormMessage>{error}</FormMessage><FormMessage tone="ok">{message}</FormMessage>
-      <div className="profile-settings-footer"><Link to={`/users/${userId}`}>내 회원 페이지 보기</Link><Button type="submit" disabled={busy}>{busy ? '저장 중…' : mode==='nickname'?'닉네임 저장':mode==='privacy'?'공개 설정 저장':'프로필 설정 저장'}</Button></div>
+      {/* Profile editing shows the member page link once in its header. Only an
+          unsaved change gets the accent save button; saving stays per form. */}
+      <div className="profile-settings-footer">{mode!=='nickname'&&<Link to={`/users/${userId}`}>내 회원 페이지 보기</Link>}<Button type="submit" variant={changes.dirty||mode!=='nickname'?'primary':'ghost'} disabled={busy}>{busy ? '저장 중…' : mode==='nickname'?'닉네임 저장':mode==='privacy'?'공개 설정 저장':'프로필 설정 저장'}</Button></div>
     </form>
   </section>;
 }

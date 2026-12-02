@@ -14,7 +14,9 @@ test('walking and cycling use km, swimming uses whole metres, other has no dista
   for (const sport of ['walking', 'cycling']) {
     const p = activityPayload({ ...base, sport });
     assert.deepEqual(p.errors, {}); assert.equal(p.activity.distance_m, 5200);
-    assert.ok(activityPayload({ ...base, sport, distance: '' }).errors.distance);
+    const timeOnly = activityPayload({ ...base, sport, distance: '' });
+    assert.deepEqual(timeOnly.errors, {});
+    assert.equal(timeOnly.activity.distance_m, null);
   }
   const swim = activityPayload({ ...base, sport: 'swimming', distance: '1000', lapCount: '20' });
   assert.deepEqual(swim.errors, {}); assert.equal(swim.activity.distance_m, 1000);

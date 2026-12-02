@@ -4,11 +4,12 @@ import {useAuth} from '../auth/index.js';
 import {supabase} from '../../shared/supabaseClient.js';
 import {createMeal,invalidateMeals,mealFormValues} from './mealRecord.js';
 import MealForm from './MealForm.jsx';
+import {kstToday} from './mealDate.js';
 import {useRef} from 'react';
 export default function MealCreatePage(){
  const {user}=useAuth(),cache=useQueryClient(),navigate=useNavigate(),[params]=useSearchParams();const planId=params.get('plan');
  const pending=useRef(null);
- const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+ const today=kstToday();
  const plan=useQuery({queryKey:['meal-plan-record',user.id,planId],enabled:!!planId,retry:false,queryFn:async()=>{
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId))throw Error('식단 계획 주소를 확인해 주세요.');
   const recorded=await supabase.from('meals').select('id').eq('user_id',user.id).eq('source_meal_plan_id',planId).maybeSingle();if(recorded.error)throw recorded.error;if(recorded.data)return {recorded:recorded.data.id};

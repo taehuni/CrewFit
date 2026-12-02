@@ -35,6 +35,9 @@
 .activity-detail-state { padding: 24px; border: 1px solid var(--line); background: var(--surface); }
 .activity-detail-state p { color: var(--ink-2); }
 .activity-detail-state button { margin-top: 16px; }
+.activity-plan-link { margin-top: 12px; font-size: .875rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.activity-plan-link > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.activity-plan-link .btn { min-height: 44px; height: auto; white-space: normal; text-align: left; }
 @media (max-width: 639px) {
   .activity-detail-heading h1 { font-size: 1.75rem; }
   .activity-detail-summary { padding: 20px 16px; gap: 16px; }

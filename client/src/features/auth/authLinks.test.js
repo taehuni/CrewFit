@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAuthLink, confirmationRedirect, signupWithEmail, resendConfirmation } from './authLinks.js';
+import { readAuthLink, authLinkErrorCode, confirmationRedirect, signupWithEmail, resendConfirmation } from './authLinks.js';
+
+test('OAuth error code is read as a bounded identifier without retaining descriptions', () => {
+  assert.equal(authLinkErrorCode('https://crewfit.example/auth/google?calendar=1#error=server_error&error_code=identity_already_exists&error_description=secret'), 'identity_already_exists');
+  assert.equal(authLinkErrorCode('https://crewfit.example/auth/google?error=access_denied'), 'access_denied');
+  assert.equal(authLinkErrorCode('https://crewfit.example/auth/google?error=%3Cscript%3E'), 'unknown');
+  assert.equal(authLinkErrorCode('https://crewfit.example/auth/google?code=abc'), '');
+});
 
 test('URL classification detects old root links, errors and recovery without retaining credentials', () => {
   assert.deepEqual(readAuthLink('http://localhost:5173/#access_token=secret&type=signup'), { present: true, recovery: false, error: false });

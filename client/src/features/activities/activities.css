@@ -8,7 +8,9 @@
 .activity-sports label { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 10px 8px; min-height: 48px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
 .activity-sports label[data-selected="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .activity-sports input { accent-color: var(--ink); }
-.activity-basics { border: 0; padding: 0; min-width: 0; margin: 0 0 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 20px; }
+.activity-basics { border: 0; padding: 0; min-width: 0; margin: 0 0 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
+.activity-basics > .field, .activity-set > .field { align-content: start; }
+.activity-page .field-error { overflow-wrap: anywhere; }
 .activity-page .field { margin: 0; min-width: 0; }
 .activity-page input, .activity-page textarea { width: 100%; min-width: 0; }
 .activity-page input[type="radio"] { width: auto; }
@@ -18,7 +20,7 @@
 .activity-sets-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
 .activity-sets-head h2 { margin: 0; font-size: 1rem; }
 .activity-sets-head > span { font-size: .75rem; color: var(--ink-2); }
-.activity-set { min-width: 0; display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--line); }
+.activity-set { min-width: 0; display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: start; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--line); }
 .activity-set legend { padding: 0 6px; font-size: .8125rem; color: var(--ink-2); }
 .activity-set > .btn { align-self: start; margin-top: 28px; padding: 0 10px; }
 .activity-actions { display: flex; align-items: center; gap: 24px; margin-top: 24px; }

@@ -3,7 +3,7 @@ import {Link} from 'react-router';
 import {usePoseConsent} from './usePoseConsent.js';
 import './pose-consent.css';
 
-export default function PoseConsentPanel({mode='local',recordConsent=false,onRecordConsentChange,onStart,startLabel,disabled=false,startButtonRef,onCancel,children}){
+export default function PoseConsentPanel({mode='local',recordConsent=false,onRecordConsentChange,onStart,startLabel,disabled=false,startButtonRef,onCancel,alternative=null,children}){
  const id=useId(),needsPhotos=mode==='recognition'||mode==='observation',recurring=mode==='observation';
  const permission=usePoseConsent(needsPhotos?mode:null);
  const mounted=useRef(true);
@@ -23,7 +23,9 @@ export default function PoseConsentPanel({mode='local',recordConsent=false,onRec
     <p>이미 보낸 사진의 처리에는 해당 제공자의 정책이 적용돼요. 사용 중지는 앞으로의 사진 분석에 적용돼요.</p>
     {permission.accepted&&<button type="button" className="pose-consent-manage" disabled={disabled||permission.saving} onClick={()=>void permission.revoke()}>사진 분석 사용 중지</button>}
    </div></details>
-   {!permission.accepted&&<Link className="pose-consent-alternative" to="/pose?view=local&exercise=squat">사진 전송 없이 측정하기</Link>}
+   {/* The caller decides the alternative so the chosen exercise is never replaced. */}
+   {!permission.accepted&&alternative?.to&&<Link className="pose-consent-alternative" to={alternative.to}>{alternative.label}</Link>}
+   {!permission.accepted&&alternative?.onSelect&&<button type="button" className="pose-consent-alternative" disabled={disabled||permission.saving} onClick={alternative.onSelect}>{alternative.label}</button>}
    {permission.error&&<div className="pose-consent-error" role="alert"><p>{permission.error}</p><button type="button" className="btn" disabled={permission.saving||permission.loading} onClick={()=>void permission.retry()}>{permission.retryLabel}</button></div>}
   </div>}
   <label className="pose-record-choice" htmlFor={id+'-record'}>

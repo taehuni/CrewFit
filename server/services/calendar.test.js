@@ -22,6 +22,17 @@ test('connection check distinguishes missing scope, API disabled, expired token 
  await assert.rejects(()=>checkCalendarConnection(user,''),{code:'calendar_reconnect'});
  await assert.rejects(()=>checkCalendarConnection(user,'provider',{fetchImpl:async()=>{throw Error('secret-token');}}),error=>error.code==='calendar_unreachable'&&!error.message.includes('secret-token'));
 });
+test('an email account without a linked Google identity is told to link, before any Google call',async()=>{
+ let calls=0;const fetchImpl=async()=>{calls++;return Response.json({sub:'google-me'});};
+ const emailOnly={id:user.id,identities:[{provider:'email',identity_data:{sub:user.id}}]};
+ await assert.rejects(()=>checkCalendarConnection(emailOnly,'provider',{fetchImpl}),error=>error.status===403&&error.code==='calendar_link_required'&&/기존 계정에 Google을 연결/.test(error.message));
+ await assert.rejects(()=>checkCalendarConnection(emailOnly,'',{fetchImpl}),{code:'calendar_link_required'});
+ await assert.rejects(()=>exportPlan(database(),emailOnly,plan.id,'provider',{fetchImpl}),{status:403,code:'calendar_link_required'});
+ assert.equal(calls,0);
+ // After linking, the same account is checked against the linked Google subject.
+ const linked={...emailOnly,identities:[...emailOnly.identities,{provider:'google',identity_data:{sub:'google-me'}}]};
+ assert.deepEqual(await checkCalendarConnection(linked,'provider',{fetchImpl:async url=>Response.json(url.endsWith('/userinfo')?{sub:'google-me'}:{kind:'calendar#events'})}),{connected:true});
+});
 test('temporary Google identity failures do not invalidate an otherwise usable connection',async()=>{
  for(const status of [429,500,503])await assert.rejects(()=>checkCalendarConnection(user,'provider',{fetchImpl:async()=>new Response('',{status})}),{status:502,code:'calendar_unreachable'});
 });

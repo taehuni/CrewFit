@@ -1,6 +1,7 @@
 import { validActivityId } from './activityDetail.js';
 import { queryKeys } from '../../shared/queryKeys.js';
 import { ACTIVITY_SPORTS, hasDistance } from './sports.js';
+import { recordDateError } from './record.js';
 
 function notFound() {
   return Object.assign(new Error('기록을 찾을 수 없어요.'), { code: 'not_found' });
@@ -8,7 +9,13 @@ function notFound() {
 export async function updateActivity(db, userId, id, { activity, sets }) {
   if (!validActivityId(id)) throw notFound();
   let result;
-  if (activity.sport === 'gym') {
+  if (activity.sport === 'gym' && activity.details !== undefined) {
+    // Time-only gym records keep their exercise name in details (20261201 migration).
+    result = await db.rpc('update_gym_activity_record', {
+      p_activity_id: id, p_performed_on: activity.performed_on,
+      p_duration_sec: activity.duration_sec, p_note: activity.note, p_sets: sets, p_details: activity.details,
+    });
+  } else if (activity.sport === 'gym') {
     result = await db.rpc('update_gym_activity', {
       p_activity_id: id, p_performed_on: activity.performed_on,
       p_duration_sec: activity.duration_sec, p_note: activity.note, p_sets: sets,
@@ -23,7 +30,7 @@ export async function updateActivity(db, userId, id, { activity, sets }) {
   } else {
     throw new Error('아직 수정할 수 없는 종목입니다.');
   }
-  if (result.error) throw result.error;
+  if (result.error) throw recordDateError(result.error) || result.error;
   if (result.data == null) throw notFound();
 }
 

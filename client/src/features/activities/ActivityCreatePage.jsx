@@ -6,17 +6,19 @@ import { useAuth } from '../auth/index.js';
 import { supabase } from '../../shared/supabaseClient.js';
 import { queryKeys } from '../../shared/queryKeys.js';
 import ActivityForm from './ActivityForm.jsx';
-import { saveActivity, activityFormValues } from './record.js';
+import { saveActivity, activityFormValues, recordToday } from './record.js';
+import { exerciseRecordDraft } from './exerciseRecordDraft.js';
 import { activitiesReturnTo } from './activityList.js';
 import { initialActivitySport } from './sports.js';
 import { useExerciseNames } from './useExerciseNames.js';
 import { planActivityDraft,requestedWorkoutPlan,loadActivityPlan,activityPlanSearch } from './planActivity.js';
 import {recordWorkoutPlan} from './planCompletion.js';
-import {useRef} from 'react';
+import {useEffect,useRef} from 'react';
 
 export default function ActivityCreatePage() {
   const { user } = useAuth();
-  const pending=useRef(null);
+  const pending=useRef(null),alive=useRef(true),currentOwner=useRef(user?.id);currentOwner.current=user?.id;
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   const exerciseNames = useExerciseNames();
   const cache = useQueryClient();
   const navigate = useNavigate();
@@ -26,17 +28,22 @@ export default function ActivityCreatePage() {
   const plan=useQuery({queryKey:['workout-plan-record-source',user.id,planRequest.id],queryFn:({signal})=>loadActivityPlan(supabase,user.id,planRequest.id,signal),enabled:!!planRequest.id,staleTime:0,refetchOnWindowFocus:false,retry:false});
   const planDraft=plan.data?planActivityDraft({workoutPlan:plan.data,planOwnerId:user.id},user.id):null;
   const planId=planDraft?plan.data.id:null;
-  const returnTo = planDraft?.returnTo || (planRequest.requested?'/coach?view=plans':activitiesReturnTo(location.state));
   const draftId = search.get('gpsDraft');
+  const today = recordToday();
+  // Pose measurement / camera-failure name draft. Ignored with a plan or GPS draft, or another account.
+  const exerciseDraft = !planRequest.requested && !draftId ? exerciseRecordDraft(location.state,user.id,today) : null;
+  const returnTo = planDraft?.returnTo || (planRequest.requested?'/coach?view=plans':exerciseDraft?.returnTo||activitiesReturnTo(location.state));
   const draft = useQuery({queryKey:queryKeys.gpsDraft(user.id,draftId),queryFn:({signal})=>loadGpsDraft(supabase,user.id,draftId,signal),enabled:Boolean(draftId),gcTime:0});
-  const sport = planDraft?.values.sport || initialActivitySport(search.get('sport'));
-  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const sport = planDraft?.values.sport || exerciseDraft?.values.sport || initialActivitySport(search.get('sport'));
   async function save(payload, markSaved) {
-    if(!planId&&!draftId&&(!pending.current||pending.current.owner!==user.id))pending.current={owner:user.id,id:crypto.randomUUID()};
+    const owner=user.id;
+    if(!planId&&!draftId&&(!pending.current||pending.current.owner!==user.id))pending.current={owner:user.id,id:exerciseDraft?.requestId||crypto.randomUUID()};
     const activityId = planId ? await recordWorkoutPlan(supabase,planId,payload,draftId)
       : draftId ? await finalizeGpsDraft(supabase,draftId,payload.activity.note || '')
       : await saveActivity(supabase,user.id,payload,pending.current.id);
-    await Promise.all([
+    if(!alive.current||currentOwner.current!==owner)return;
+    markSaved();
+    await Promise.allSettled([
       cache.invalidateQueries({ queryKey: queryKeys.activitiesRoot(user.id) }),
       cache.invalidateQueries({ queryKey: queryKeys.dashboardRoot(user.id) }),
       cache.invalidateQueries({ queryKey: queryKeys.gpsDraftsRoot(user.id) }),
@@ -46,7 +53,7 @@ export default function ActivityCreatePage() {
       cache.invalidateQueries({queryKey:['workout-plan-record-source',user.id],refetchType:'none'}),
       cache.invalidateQueries({queryKey:['coach',user.id]}),
     ]);
-    markSaved();
+    if(!alive.current||currentOwner.current!==owner)return;
     navigate(planId?planDraft.returnTo:activityId ? `/activities/${activityId}` : returnTo || '/activities', {
       replace:true,
       state: { performedOn: payload.activity.performed_on,recordedPlanId:planId,recordedActivityId:activityId,activitiesReturnTo:activitiesReturnTo(location.state)||'/activities' },
@@ -60,9 +67,9 @@ export default function ActivityCreatePage() {
   if (draftId && draft.isPending) return <p role="status">보관한 GPS 측정을 불러오는 중…</p>;
   if (draftId && (draft.isError || !draft.data)) return <div role="alert"><p>보관한 측정을 불러오지 못했어요.</p><button onClick={()=>draft.refetch()}>다시 시도</button> <Link to="/activities">기록 목록으로</Link></div>;
   if (draftId && draft.data.finalized_at) return <div><p>이미 운동 기록으로 저장한 측정이에요.</p>{draft.data.activity_id && <Link to={`/activities/${draft.data.activity_id}`}>저장한 기록 보기</Link>} <Link to="/activities">기록 목록으로</Link></div>;
-  return <ActivityForm {...exerciseNames} key={`${user.id}:${planId||'manual'}:${draftId||sport}`} initialSport={sport} today={today} cancelTo={returnTo || '/activities'} onSave={save}
+  return <ActivityForm {...exerciseNames} key={`${user.id}:${planId||(exerciseDraft?'measured':'manual')}:${draftId||sport}`} initialSport={sport} today={today} cancelTo={returnTo || '/activities'} onSave={save}
     planTitle={!draftId ? planDraft?.title : undefined}
     planNote={!draftId ? planDraft?.note : undefined}
-    gpsDraft={draftId ? draft.data : null} initialValues={draftId ? activityFormValues({activity:draft.data,sets:[]}) : planDraft?.values}
+    gpsDraft={draftId ? draft.data : null} initialValues={draftId ? activityFormValues({activity:draft.data,sets:[]}) : planDraft?.values || exerciseDraft?.values}
     onSelectDraft={id=>setSearch(activityPlanSearch({planId,gpsDraftId:id}),{state:location.state})} onClearDraft={()=>setSearch(activityPlanSearch({planId,sport:planDraft?.values.sport||draft.data.sport}),{state:location.state})} />;
 }

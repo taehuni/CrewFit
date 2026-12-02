@@ -7,6 +7,7 @@
 .pose-analysis-choice .pose-consent-status{font-size:13px;color:#315a44}
 .pose-consent-status strong{font-weight:600}.pose-consent-status span{display:block;margin-top:2px;color:#506257}
 .pose-analysis-choice>.pose-consent-alternative{display:inline-block;min-height:44px;padding:10px 0;font-size:13px;line-height:1.8;color:#315a44;text-decoration:underline;text-underline-offset:3px}
+button.pose-consent-alternative{border:0;background:none;font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .pose-analysis-choice>.pose-analysis-summary{margin:0;font-size:13px}
 .pose-consent-alternative a{color:#244b3c;text-decoration:underline;text-underline-offset:3px;display:inline-block;padding-block:3px}
 .pose-consent-manage{border:1px solid #c9d5c4;border-radius:9px;background:white;color:#294b3c;padding:9px 12px;min-height:44px;font-size:13px;cursor:pointer}

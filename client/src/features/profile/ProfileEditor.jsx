@@ -10,7 +10,7 @@ import { Button } from '../../shared/ui.jsx';
 import PublicProfileForm from './PublicProfileForm.jsx';
 import RealNameForm from './RealNameForm.jsx';
 import CrewPreferencesForm from './CrewPreferencesForm.jsx';
-import {MediaEditor,MemberOverview} from '../../shared/CommunityMedia.jsx';
+import {MediaEditor,MemberAvatar} from '../../shared/CommunityMedia.jsx';
 import {CommunitySettings} from '../social/index.js';
 import {Link, useSearchParams, useLocation} from 'react-router';
 import './profile-polish.css';
@@ -45,7 +45,13 @@ function ProfileEditorContent({settings=false}) {
       <div>
         {me.isPending && <p role="status" className="muted">프로필 불러오는 중…</p>}
         {me.isError && <div role="alert" className="card"><p>프로필을 불러오지 못했어요.</p><Button variant="ghost" disabled={me.isFetching} onClick={()=>me.refetch()}>{me.isFetching?'불러오는 중…':'다시 불러오기'}</Button></div>}
-        {me.data && <div className={'profile-layout'+(settings?' is-settings':'')}>{!settings&&<aside className="profile-summary"><MemberOverview onPhotoClick={settings?undefined:()=>photoInputRef.current?.click()} profile={{...me.data.profile,id:user.id}}/>{!settings&&<MediaEditor mode="photo" photoInputRef={photoInputRef}/>}<Link className="profile-preview-link" to={`/users/${user.id}`}>내 회원 페이지 보기 <span aria-hidden="true">↗</span></Link><p className="profile-summary-note">공개 프로필에는 닉네임과 소개가 표시돼요.<br/>실명은 공개되지 않아요.</p></aside>}<div className="profile-settings-column">
+        {me.data && <div className={'profile-layout'+(settings?' is-settings':' is-editor')}>{!settings&&<section className="profile-edit-header card" aria-label="내 프로필 사진과 이름">
+          <div className="profile-edit-identity">
+            <button type="button" className="profile-avatar-button" onClick={()=>photoInputRef.current?.click()} aria-label="프로필 사진 변경"><MemberAvatar id={user.id} name={me.data.profile.nickname}/><span className="profile-camera" aria-hidden="true">＋</span></button>
+            <div className="profile-edit-name"><p className="member-type-label">회원 프로필</p><h2>{me.data.profile.nickname}</h2><Link to={`/users/${user.id}`}>내 회원 페이지 보기 <span aria-hidden="true">↗</span></Link></div>
+          </div>
+          <MediaEditor mode="photo" photoInputRef={photoInputRef}/>
+        </section>}<div className="profile-settings-column">
           <section hidden={settings} id="profile-introduction" className="profile-section"><header><div><h2>개인 정보</h2></div></header><p className="profile-account-email">로그인 이메일 <strong>{user.email}</strong></p><PublicProfileForm mode="nickname" userId={user.id} profile={me.data.profile}/><RealNameForm userId={user.id} initialName={me.data.settings?.real_name}/><MediaEditor mode="bio"/></section>
           <section hidden={settings} id="profile-preferences" className="profile-section"><header><div><h2>운동 관심·목표</h2></div></header><CrewPreferencesForm key={user.id} userId={user.id} profile={me.data.profile} settings={me.data.settings}/><Link className="btn btn-ghost" to="/goals">나의 운동 목표 관리 ↗</Link></section>
           <section hidden={!settings} id="profile-privacy" className="profile-section"><header><div><h2>공개 범위·커뮤니티</h2></div></header><PublicProfileForm mode="privacy" userId={user.id} profile={me.data.profile}/><CommunitySettings/></section>

@@ -2,7 +2,12 @@ import {createHash} from 'node:crypto';
 import {uuid,validatePlan} from './coach.js';
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const connectionFail=(status,code,message)=>Object.assign(fail(status,message),{code});
+// An email account must first add Google to itself (identity linking). Without a
+// linked identity no provider token can be matched, so stop before calling Google.
+const LINK_REQUIRED='이 CrewFit 계정에는 아직 Google이 연결되어 있지 않아요. 설정의 연결 서비스에서 기존 계정에 Google을 연결해 주세요. 저장한 기록과 계획은 그대로예요.';
+const hasGoogleIdentity=user=>!!user?.identities?.some(identity=>identity.provider==='google');
 export async function checkCalendarConnection(user,providerToken,{fetchImpl=fetch}={}){
+ if(!hasGoogleIdentity(user))throw connectionFail(403,'calendar_link_required',LINK_REQUIRED);
  if(typeof providerToken!=='string'||!providerToken||providerToken.length>4096)throw connectionFail(401,'calendar_reconnect','구글 캘린더 연결이 필요해요. 연결·재연결을 눌러 주세요.');
  async function read(url){try{return await fetchImpl(url,{method:'GET',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+providerToken}});}catch{throw connectionFail(502,'calendar_unreachable','구글 연결 상태를 확인하지 못했어요. 잠시 후 다시 확인해 주세요.');}}
  const identity=await read('https://www.googleapis.com/oauth2/v3/userinfo');
@@ -33,6 +38,7 @@ export async function exportPlan(db,user,planId,providerToken,{fetchImpl=fetch}=
  if(!uuid(planId))throw fail(400,'올바른 운동 계획이 아니에요.');
  const {data:plan,error}=await db.from('workout_plans').select('*').eq('id',planId).eq('user_id',user.id).maybeSingle();
  if(error)throw fail(503,'운동 계획을 불러오지 못했어요.');if(!plan)throw fail(404,'운동 계획을 찾을 수 없어요.');
+ if(!hasGoogleIdentity(user))throw Object.assign(fail(403,LINK_REQUIRED),{code:'calendar_link_required'});
  if(typeof providerToken!=='string'||!providerToken||providerToken.length>4096)throw fail(401,'구글 캘린더를 먼저 연결해 주세요.');
  const request=async(url,options={})=>{try{return await fetchImpl(url,{...options,signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+providerToken,'Content-Type':'application/json'}});}catch{throw fail(502,'구글 연결이 지연되고 있어요. 다시 시도해 주세요.');}};
  const identity=await request('https://www.googleapis.com/oauth2/v3/userinfo');

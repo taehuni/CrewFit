@@ -6,6 +6,8 @@ import DeleteActivityButton from './DeleteActivityButton.jsx';
 import { recordSource } from './recordSource.js';
 import { activitiesReturnTo } from './activityList.js';
 import { ACTIVITY_SPORTS, distanceFactor, distanceUnit } from './sports.js';
+import { exerciseLabel } from './record.js';
+import PlanLinkChoice from './PlanLinkChoice.jsx';
 
 export default function ActivityDetailView({ detail, onDelete }) {
   const location = useLocation();
@@ -35,6 +37,7 @@ export default function ActivityDetailView({ detail, onDelete }) {
           {activity.sport === 'swimming' && Number.isInteger(activity.details?.lap_count) && activity.details.lap_count >= 0 && <div><dt>랩 수 · 편도 기준</dt><dd>{activity.details.lap_count}<small>랩</small></dd></div>}
           {activity.sport === 'gym' && <div><dt>저장된 세트</dt><dd>{data.sets.length}<small>세트 · {groups.length}개 운동</small></dd></div>}
         </dl>
+        {ACTIVITY_SPORTS.includes(activity.sport) && <PlanLinkChoice activity={activity} />}
         {activity.sport === 'gym' && <section className="activity-detail-sets" aria-labelledby="detail-sets-title">
           <h2 id="detail-sets-title">운동별 세트</h2>
           {groups.length ? groups.map(group => <section className="exercise-detail" key={group.name}>
@@ -48,7 +51,7 @@ export default function ActivityDetailView({ detail, onDelete }) {
                 <td>{set.weight_kg == null ? <span className="detail-missing">미입력</span> : <>{Number(set.weight_kg).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}<small>kg</small></>}</td>
               </tr>)}</tbody>
             </table>
-          </section>) : <p className="detail-missing">저장된 세트가 없어요.</p>}
+          </section>) : exerciseLabel(activity) ? <><h3>{exerciseLabel(activity)}</h3><p className="detail-missing">세트 미입력 · 시간만 기록</p></> : <p className="detail-missing">저장된 세트가 없어요.</p>}
         </section>}
         <section className="activity-detail-note" aria-labelledby="detail-note-title">
           <h2 id="detail-note-title">메모</h2>

@@ -4,7 +4,7 @@ function isAuthLink(raw) {
   try {
     const url = new URL(raw);
     return url.protocol === 'com.crewfit.app:' && url.hostname === 'auth' &&
-      ['/google', '/email', '/recovery'].includes(url.pathname);
+      ['/google', '/email', '/recovery', '/calendar'].includes(url.pathname);
   } catch { return false; }
 }
 

@@ -49,7 +49,7 @@ export default function RealNameForm({ userId, initialName }) {
           maxLength={50} required disabled={busy}
           hint="본인과 가입이 승인된 크루의 크루장만 볼 수 있어요. 공개 프로필에는 닉네임이 표시돼요." />
         <FormMessage tone={tone}>{message}</FormMessage>
-        <Button type="submit" disabled={busy}>{busy ? '저장 중…' : '이름 저장'}</Button>
+        <Button type="submit" variant={changes.dirty ? 'primary' : 'ghost'} disabled={busy}>{busy ? '저장 중…' : '이름 저장'}</Button>
       </form>
     </section>
   );

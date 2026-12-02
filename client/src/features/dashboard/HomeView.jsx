@@ -36,6 +36,8 @@ export default function HomeView({ log, days, today, offset, onWeekChange }) {
         </div>
         {emptyWeek ? <div className="home-week-empty">
           <p>{offset === 0 ? '이번 주 운동 기록이 없어요.' : '이 주에 기록한 운동이 없어요.'}</p>
+          {/* Goal progress is hidden here, so keep one small way to set a goal. */}
+          {!log.data.goals?.length && <Link className="home-goal-link" to="/goals">목표 정하기<span aria-hidden="true"> ›</span></Link>}
         </div> : <dl className="home-totals" aria-label="주간 운동 합계" aria-busy={log.isPending}>
           <div><dt>운동 횟수</dt><dd><strong>{totals ? totals.activity_count : '—'}</strong><span>회</span></dd></div>
           <div><dt>총 거리</dt><dd><strong>{totals ? (totals.distance_m / 1000).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—'}</strong><span>km</span></dd></div>

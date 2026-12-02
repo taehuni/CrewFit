@@ -1,4 +1,5 @@
 import { queryKeys } from '../../shared/queryKeys.js';
+import { FUTURE_MEAL_MESSAGE, futureMealError, isFutureMealDate, kstToday } from './mealDate.js';
 
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const MEAL_LABEL = { breakfast: '아침', lunch: '점심', dinner: '저녁', snack: '간식' };
@@ -12,9 +13,10 @@ export function validMealDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-export function mealPayload(form) {
+export function mealPayload(form, { today = kstToday() } = {}) {
   const errors = {};
   if (!validMealDate(form.date)) errors.date = '올바른 식사 날짜를 입력해 주세요.';
+  else if (isFutureMealDate(form.date, today)) errors.date = FUTURE_MEAL_MESSAGE;
   if (!MEAL_TYPES.includes(form.type)) errors.type = '끼니 종류를 선택해 주세요.';
   if (!Array.isArray(form.items) || form.items.length < 1 || form.items.length > 30) errors.items = '음식은 1개 이상 30개 이하로 입력해 주세요.';
   const items = (Array.isArray(form.items) ? form.items : []).map((item, index) => {
@@ -83,15 +85,18 @@ function comparableMeal(meal) {
     source_meal_plan_id: typeof meal.source_meal_plan_id === 'string' ? meal.source_meal_plan_id.toLowerCase() || null : null,
   };
 }
-export async function createMeal(db, userId, meal, requestId) {
+// Immediate feedback complements the database's KST record-date guard.
+export async function createMeal(db, userId, meal, requestId, { today = kstToday() } = {}) {
   if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId || '')) {
     throw new Error('식단 저장 요청을 확인하지 못했어요. 식단 목록에서 다시 시작해 주세요.');
   }
+  if (isFutureMealDate(meal?.eaten_on, today)) throw futureMealError();
   const payload = comparableMeal(meal);
   // The database derives ownership from auth.uid(), not this client argument.
   // Keep the same request ID until the result is confirmed, including retries.
   const { data, error } = await db.rpc('create_meal_once', { p_request_id: requestId, p_meal: { ...payload, expected_user_id: userId } });
   if (error) {
+    if (error.code === '22008' || error.message === 'record_date_in_future') throw futureMealError();
     if (['PGRST202', '42883'].includes(error.code)) throw Object.assign(new Error('식단 저장 연결을 준비 중이에요. 입력 내용은 유지됩니다. 잠시 후 다시 시도해 주세요.'), { code: 'meal_save_unavailable' });
     throw error;
   }
@@ -101,9 +106,11 @@ export async function createMeal(db, userId, meal, requestId) {
   }
   return data.id;
 }
-export async function updateMeal(db, userId, id, meal) {
+export async function updateMeal(db, userId, id, meal, { today = kstToday() } = {}) {
   if (!validMealId(id)) throw notFound();
+  if (isFutureMealDate(meal?.eaten_on, today)) throw futureMealError();
   const { data, error } = await db.from('meals').update(meal).eq('id', id).eq('user_id', userId).select('id').maybeSingle();
+  if (error?.code === '22008' || error?.message === 'record_date_in_future') throw futureMealError();
   if (error) throw error;
   if (!data) throw notFound();
 }

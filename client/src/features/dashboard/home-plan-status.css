@@ -1,10 +1,33 @@
-.home-today-plan li .home-plan-progress{grid-column:2/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;min-width:0;font-size:12px;color:#687560;overflow-wrap:anywhere}
-.home-today-plan .home-plan-progress .home-plan-complete{color:#315c46;font-weight:650}
-.home-today-plan .home-plan-progress a{display:inline-flex;align-items:center;min-height:44px;color:#315c46;font-weight:650;text-decoration:underline;text-underline-offset:3px}
-.home-today-plan .home-plan-connection-error{margin-top:8px;flex-wrap:wrap}
-.home-today-plan .home-plan-connection-error button{white-space:normal;text-align:left}
-.home-today-plan.home-today-plan-empty{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0 18px;margin-bottom:24px}
-.home-today-plan-empty .home-today-dot{display:none}
-.home-today-plan-empty .home-plan-empty{align-items:center;flex-direction:row;flex-wrap:wrap;gap:4px 16px;margin-top:4px}
-.home-today-plan-empty .home-plan-empty p{margin:0;color:var(--ink-2)}
-.home-today-plan-empty .home-plan-empty>a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;white-space:normal}
+.home-today-plan { min-width:0; margin:28px 0 30px; }
+.home-today-plan > header { display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap; margin-bottom:12px; }
+.home-today-plan > header > div { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; min-width:0; }
+.home-today-plan h2 { margin:0; font-size:1.125rem; line-height:1.5; }
+.home-today-plan > header time { font-size:.8125rem; color:var(--ink-2); white-space:nowrap; }
+.home-today-plan > header > a { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:4px 0; font-size:.8125rem; font-weight:650; color:var(--ink-2); }
+.home-today-plan .home-plan-list { list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:18px; background:var(--surface); }
+.home-today-plan .home-plan-list > li { display:grid; grid-template-columns:64px minmax(0,1fr) auto; align-items:center; gap:10px 18px; padding:18px 20px; min-width:0; }
+.home-today-plan .home-plan-list > li + li { border-top:1px solid var(--line-soft); }
+.home-today-plan .home-plan-list > li > time { align-self:start; padding-top:2px; color:var(--ink); font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.5; }
+.home-today-plan .home-plan-detail { display:grid; gap:4px; min-width:0; }
+.home-today-plan .home-plan-detail > strong { font-size:.9375rem; line-height:1.5; overflow-wrap:anywhere; }
+.home-today-plan .home-plan-detail > span { color:var(--ink-2); font-size:.8125rem; line-height:1.6; overflow-wrap:anywhere; }
+.home-today-plan .home-plan-progress { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:4px 12px; min-width:0; max-width:180px; font-size:.75rem; overflow-wrap:anywhere; }
+.home-today-plan .home-plan-status { padding:5px 9px; background:var(--paper); border-radius:8px; color:var(--ink-2); line-height:1.5; }
+.home-today-plan .home-plan-complete { color:#315c46; background:#edf3ee; font-weight:650; }
+.home-today-plan .home-plan-progress a { display:inline-flex; align-items:center; gap:4px; min-height:44px; color:var(--ink); font-size:.8125rem; font-weight:650; }
+.home-today-plan .home-plan-empty { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 16px; min-width:0; }
+.home-today-plan .home-plan-empty p,.home-today-plan .home-plan-message { margin:0; color:var(--ink-2); font-size:.8125rem; line-height:1.7; overflow-wrap:anywhere; }
+.home-today-plan .home-plan-message { padding:12px 0; }
+.home-today-plan .home-plan-empty > a,.home-today-plan .home-plan-empty > button { display:inline-flex; align-items:center; min-height:44px; padding:6px 0; border:0; background:transparent; color:var(--ink); font:inherit; font-size:.8125rem; font-weight:650; line-height:1.5; white-space:normal; text-align:left; cursor:pointer; }
+.home-today-plan .home-plan-empty > button:disabled { opacity:.6; cursor:wait; }
+.home-today-plan .home-plan-connection-error { margin-top:10px; }
+.home-today-plan.home-today-plan-empty { padding-bottom:14px; border-bottom:1px solid var(--line); margin-bottom:24px; }
+.home-today-plan.home-today-plan-empty > header { margin-bottom:4px; }
+.home-today-plan :is(a,button):focus-visible { outline:3px solid var(--accent); outline-offset:4px; border-radius:6px; }
+@media(max-width:579px) {
+  .home-today-plan { margin-top:24px; }
+  .home-today-plan .home-plan-list > li { grid-template-columns:48px minmax(0,1fr); gap:6px 12px; padding:16px; }
+  .home-today-plan .home-plan-list > li > time { font-size:.875rem; }
+  .home-today-plan .home-plan-progress { grid-column:2; justify-content:flex-start; max-width:none; }
+  .home-today-plan .home-plan-detail > strong { font-size:.875rem; }
+}

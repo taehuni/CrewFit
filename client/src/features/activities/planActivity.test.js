@@ -13,7 +13,8 @@ test('plan supplies editable date, duration and notes without invented measureme
   assert.equal(draft.note, plan.note);
   assert.equal(draft.returnTo, '/coach?view=plans&date=2026-10-28');
   assert.equal(draft.values.distance, '');
-  assert.ok(activityPayload(draft.values).errors.distance);
+  assert.deepEqual(activityPayload(draft.values).errors, {});
+  assert.equal(activityPayload(draft.values).activity.distance_m, null, 'unmeasured distance stays empty, not 0');
   assert.deepEqual(activityPayload({ ...draft.values, minutes: '24', distance: '3' }).errors, {});
 });
 test('invalid navigation data does not seed the activity form', () => {
@@ -22,11 +23,13 @@ test('invalid navigation data does not seed the activity form', () => {
     assert.equal(draftFor({workoutPlan:{...plan,...patch}}), null);
   }
 });
-test('gym plan still requires actual exercise sets; no predicted reps or weight', () => {
+test('gym plan can be completed with time only; no predicted reps or weight', () => {
   const draft = draftFor({workoutPlan:{...plan,sport:'gym',note:null}});
   assert.deepEqual(draft.values.sets, [{name:'',reps:'',weight:''}]);
-  assert.ok(activityPayload(draft.values).errors['name-0']);
-  assert.ok(activityPayload(draft.values).errors['reps-0']);
+  const timeOnly = activityPayload(draft.values);
+  assert.deepEqual(timeOnly.errors, {});assert.deepEqual(timeOnly.sets, []);
+  const partial = activityPayload({...draft.values, sets:[{name:'Squat',reps:'10',weight:''}]});
+  assert.ok(partial.errors['weight-0']);
 });
 test('plan draft cannot carry over when signed-in account changes', () => {
   assert.equal(planActivityDraft({workoutPlan:plan,planOwnerId:'original'}, 'another'), null);

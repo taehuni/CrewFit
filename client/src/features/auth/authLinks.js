@@ -14,6 +14,18 @@ export const initialAuthLink = typeof window === 'undefined'
   ? { present: false, recovery: false, error: false }
   : readAuthLink(window.location.href);
 
+// Supabase/OAuth error identifiers only (e.g. identity_already_exists).
+// Descriptions and any other parameter values are never retained.
+export function authLinkErrorCode(href) {
+  const url = new URL(href);
+  const params = new URLSearchParams(url.search);
+  for (const [key, value] of new URLSearchParams(url.hash.slice(1))) params.set(key, value);
+  const code = params.get('error_code') || params.get('error') || '';
+  return /^[a-z0-9_]{1,64}$/.test(code) ? code : (params.has('error') || params.has('error_code') ? 'unknown' : '');
+}
+
+export const initialAuthErrorCode = typeof window === 'undefined' ? '' : authLinkErrorCode(window.location.href);
+
 export function confirmationRedirect(origin) {
   return new URL('/auth/callback', origin).href;
 }

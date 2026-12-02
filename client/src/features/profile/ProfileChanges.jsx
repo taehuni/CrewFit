@@ -29,5 +29,5 @@ export function useProfileForm(values) {
   if(!state.current)state.current=createUnsavedFormState(values);
   state.current.update(values);
   useProfileChanges(state.current.isDirty);
-  return {markSaved(next=values){state.current.update(next);state.current.markSaved();}};
+  return {dirty:state.current.isDirty(),markSaved(next=values){state.current.update(next);state.current.markSaved();}};
 }

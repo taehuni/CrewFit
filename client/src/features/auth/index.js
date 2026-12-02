@@ -12,3 +12,5 @@ export const AuthCallbackPage = lazy(() => import('./AuthCallbackPage.jsx'));
 export { initialAuthLink } from './authLinks.js';
 export const GoogleCallbackPage = lazy(() => import('./GoogleCallbackPage.jsx'));
 export {useCalendarConnection} from './useCalendarConnection.js';
+export {calendarAppReturnLink} from './calendarAppReturn.js';
+export {calendarSettingsPath,calendarConnectedPath,calendarNext,isAppReturnNonce} from './calendarConnection.js';

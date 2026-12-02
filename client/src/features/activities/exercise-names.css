@@ -9,6 +9,12 @@
 .exercise-history-status { margin-bottom: 12px; font-size: .8125rem; color: var(--ink-2); }
 .exercise-history-status:empty { display: none; }
 .exercise-history-status button { margin-left: 8px; border: 0; background: none; text-decoration: underline; color: var(--ink); cursor: pointer; }
+/* Same structure as a date Field (label → input → error) so both rows share the top line. */
 .activity-duration { min-width: 0; margin: 0; padding: 0; border: 0; }
-.activity-duration > legend { margin-bottom: 8px; font-weight: 650; font-size: .875rem; }
-.activity-duration-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.activity-duration > legend { float: left; width: 100%; margin: 0 0 6px; padding: 0; font-weight: 600; font-size: .875rem; line-height: inherit; }
+.activity-duration > legend + * { clear: both; }
+.activity-duration-fields.field { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.activity-duration-fields > label { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.activity-duration-fields > label > input { flex: 1 1 auto; width: 100%; min-width: 0; }
+.activity-duration-fields > label > span { flex: none; color: var(--ink-2); }
+.activity-duration > .field-error { margin: 6px 0 0; overflow-wrap: anywhere; }
