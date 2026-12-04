@@ -1,0 +1,7 @@
+.profile-loading-cancel-slot { min-height:44px; display:flex; justify-content:center; }
+.profile-loading-cancel { min-height:44px; padding:10px 18px; border:0; border-radius:10px; background:transparent; color:var(--ink-2,#657071); font:inherit; font-size:14px; cursor:pointer; }
+.profile-loading-cancel:hover { color:var(--ink,#1e2229); }
+.profile-loading-cancel:focus-visible { outline:3px solid var(--accent,#ff4f0f); outline-offset:2px; }
+.profile-loading-recovery { display:grid; gap:10px; padding-bottom:4px; }
+.profile-loading-recovery p { margin:0 0 8px; color:var(--ink-2,#657071); font-size:14px; line-height:1.7; overflow-wrap:anywhere; }
+.profile-loading-recovery .btn { width:100%; min-height:48px; white-space:normal; }

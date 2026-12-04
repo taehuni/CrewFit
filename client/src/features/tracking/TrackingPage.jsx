@@ -9,7 +9,8 @@ import { queryKeys } from '../../shared/queryKeys.js';
 import { SPORT_LABEL } from '../../shared/ui.jsx';
 import { createTracker, TRACKING_SPORTS } from './tracking.js';
 import { saveGpsDraft, finalizeGpsDraft } from './drafts.js';
-import RouteMap from './RouteMap.jsx';
+import TrackingResultView from './TrackingResultView.jsx';
+import TrackingDiscardDialog from './TrackingDiscardDialog.jsx';
 import SportIcon from '../../shared/SportIcon.jsx';
 import useLeaveGuard from '../../shared/useLeaveGuard.jsx';
 import './tracking.css';
@@ -30,6 +31,7 @@ function MobileTrackingPage() {
   const tracker = useRef(null), lock = useRef(false), savedId = useRef(null), measurementId = useRef(null), kept = useRef(false), discardConfirmed = useRef(false);
   const mounted = useRef(false);
   const active = track.status === 'waiting' || track.status === 'running';
+  const waiting = track.status === 'waiting', running = track.status === 'running';
   useEffect(() => {
     mounted.current = true;
     const engine = createTracker({ geo: navigator.geolocation, wakeLock: navigator.wakeLock, onChange: setTrack }); tracker.current = engine;
@@ -37,10 +39,10 @@ function MobileTrackingPage() {
     return () => { mounted.current = false; clearInterval(timer); engine.dispose(); };
   }, [user.id]);
   useEffect(() => {
-    const hide = () => { if (document.hidden && active) tracker.current.stop('화면이 숨겨져 측정을 종료했어요. 수집된 구간을 저장해 주세요.'); };
+    const hide = () => { if (document.hidden && active) tracker.current.stop(waiting ? '화면을 벗어나 위치 확인을 취소했어요. 다시 시도해 주세요.' : '화면이 숨겨져 측정을 종료했어요. 수집된 구간을 저장해 주세요.'); };
     document.addEventListener('visibilitychange', hide); return () => document.removeEventListener('visibilitychange', hide);
-  }, [active]);
-  const guardDialog = useLeaveGuard(() => !discardConfirmed.current && (active || Boolean(track.points.length && !savedId.current && !kept.current)), active ? '화면을 나가면 GPS 측정이 끝나고 저장하지 않은 경로는 사라져요. 나갈까요?' : '아직 저장하지 않은 측정 결과가 있어요. 저장하지 않고 나갈까요?');
+  }, [active, waiting]);
+  const guardDialog = useLeaveGuard(() => !discardConfirmed.current && (active || Boolean(track.points.length && !savedId.current && !kept.current)), waiting ? '화면을 나가면 위치 확인을 취소해요. 나갈까요?' : active ? '화면을 나가면 GPS 측정이 끝나고 저장하지 않은 경로는 사라져요. 나갈까요?' : '아직 저장하지 않은 측정 결과가 있어요. 저장하지 않고 나갈까요?');
   async function save(later = false) {
     if (lock.current || !token) return; lock.current = true; setBusy(true); setError('');
     // Keep both writes tied to the account that started saving.
@@ -70,23 +72,31 @@ function MobileTrackingPage() {
   }
   const seconds = Math.floor(track.elapsed / 1000);
   const canSave = track.points.length >= 2 && track.elapsed >= 1000;
-  return <main className={`tracking-page ${active ? 'tracking-active' : ''}`}>
+  if (track.status === 'done') return <main className="tracking-page tracking-result">
     {guardDialog}
-    <header className="measurement-heading"><h1>{track.status === 'idle' ? 'GPS 측정' : `${SPORT_LABEL[sport]} ${active ? '측정 중' : '측정 결과'}`}</h1></header>
+    <TrackingResultView track={track} sport={sport} note={note} onNoteChange={setNote}
+      onBack={() => navigate('/activities')} onDiscard={() => setDiscard(true)}
+      onSave={() => save(false)} onKeep={() => save(true)} busy={busy}
+      saveDisabled={!canSave} keepDisabled={Boolean(savedId.current) || !canSave} noteDisabled={kept.current}
+      noteReadOnlyReason={kept.current ? '계정에 보관된 메모예요. 운동 기록 저장을 마친 뒤 수정할 수 있어요.' : undefined}>
+      {error && kept.current && !savedId.current && <p role="status">측정은 계정에 보관됐어요. 기록 저장을 다시 시도해 주세요.</p>}
+      {error && savedId.current && <Link to={`/activities/${savedId.current}`}>저장된 운동 기록 확인</Link>}
+      {track.message && !['GPS 수집 중', '측정을 종료했어요. 기록을 저장해 주세요.'].includes(track.message) && <p role="status">{track.message}</p>}
+      {!canSave && <p className="tracking-notice">이동 경로가 부족해 저장할 수 없어요. 야외에서 다시 측정해 주세요.</p>}
+      {error && <div role="alert"><p>{error}</p><a href="/activities" target="_blank" rel="noreferrer">새 탭에서 운동 목록 확인</a></div>}
+    </TrackingResultView>
+    {discard && <TrackingDiscardDialog kept={kept.current} busy={busy} onCancel={() => setDiscard(false)} onConfirm={() => { discardConfirmed.current = true; navigate('/activities', { replace: true }); }}/>}
+  </main>;
+  return <main className={`tracking-page ${running ? 'tracking-active' : waiting ? 'tracking-preparing' : track.status === 'done' ? 'tracking-result' : ''}`}>
+    {guardDialog}
+    <header className="measurement-heading"><h1>{waiting ? '현재 위치 찾는 중' : track.status === 'idle' ? 'GPS 측정' : `${SPORT_LABEL[sport]} ${running ? '측정 중' : '측정 결과'}`}</h1></header>
     {track.status === 'idle' && <><fieldset className="tracking-sports"><legend>운동 선택</legend>{TRACKING_SPORTS.map(value=><label key={value} data-selected={sport===value}><input type="radio" name="tracking-sport" value={value} checked={sport===value} onChange={()=>setSport(value)} /><SportIcon sport={value}/><strong>{SPORT_LABEL[value]}</strong></label>)}</fieldset>
-      <div className="measurement-prep"><p>야외에서 이용해 주세요. 첫 위치를 찾으면 측정이 시작돼요.</p><p><strong>화면을 잠그거나 다른 앱으로 이동하면 측정이 끝나요.</strong> 새로고침하거나 나가기 전에는 저장해 주세요.</p></div>
-      <button className="btn btn-primary" disabled={!sport} onClick={() => { setError(''); measurementId.current = crypto.randomUUID(); kept.current = false; tracker.current.start(sport); }}>{sport ? `${SPORT_LABEL[sport]} 측정 시작` : '종목을 선택해 주세요'}</button><Link className="tracking-secondary" to="/activities">기록 목록으로</Link></>}
-    {track.status !== 'idle' && <dl className="tracking-metrics"><div><dt>운동 시간</dt><dd>{String(Math.floor(seconds / 3600)).padStart(2, '0')}:{String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</dd></div><div><dt>이동 거리</dt><dd>{(track.distance / 1000).toFixed(2)} <small>km</small></dd></div></dl>}
-    {track.message && !['GPS 수집 중','측정을 종료했어요. 기록을 저장해 주세요.'].includes(track.message) && <p role="status">{track.message}</p>}
-    {active && <><p>{track.awake ? '화면을 잠그거나 다른 앱으로 이동하면 측정이 끝나요.' : '화면이 자동으로 꺼지지 않게 켜 두고, 이 화면에 머물러 주세요.'}</p><button className="btn btn-primary" onClick={() => tracker.current.stop()}>측정 종료</button></>}
-    {track.status === 'done' && <><p className="tracking-notice">{kept.current ? '계정에 보관했어요. 운동 기록 저장을 다시 시도할 수 있어요.' : canSave ? '아직 저장하지 않은 결과예요.' : '이동 경로가 부족해 저장할 수 없어요. 야외에서 다시 측정해 주세요.'}</p><RouteMap points={track.points} /><label>운동 메모 <small>선택</small><textarea value={note} maxLength={1000} disabled={busy || kept.current} onChange={event => setNote(event.target.value)} /></label>
-      {kept.current && <p>메모는 운동 기록으로 저장한 뒤 수정할 수 있어요.</p>}
-      <div className="tracking-actions measurement-save-actions"><button className="btn btn-primary" disabled={busy || !canSave} onClick={()=>save(false)}>{busy ? '저장 중…' : '운동 기록으로 저장'}</button>
-      <button className="btn btn-ghost" disabled={busy || Boolean(savedId.current) || !canSave} onClick={()=>save(true)}>측정 결과만 보관</button></div><p className="tracking-help">결과만 보관하면 나중에 작성할 수 있어요. 운동 기록으로 저장해야 목표·통계에 반영돼요.</p>
-      <p className="tracking-help">경로는 나만 볼 수 있어요. 경로 공유를 켠 게시글에서는 글의 공개 범위를 따라요.</p>
-      <button className="btn btn-ghost" disabled={busy} onClick={() => kept.current ? navigate('/activities', {replace:true}) : setDiscard(true)}>{kept.current ? '보관한 측정 목록으로' : '저장하지 않고 나가기'}</button>
-      {discard && <div role="group" aria-label="측정 기록 버리기 확인"><p>수집한 위치와 측정 기록을 버릴까요?</p><button className="btn btn-ghost" disabled={busy} onClick={() => setDiscard(false)}>계속 보기</button><button className="btn btn-ghost" disabled={busy} onClick={() => { discardConfirmed.current = true; navigate('/activities', { replace: true }); }}>기록 버리고 나가기</button></div>}
-    </>}
+      <div className="measurement-prep"><p>야외에서 이용해 주세요. 위치가 확인되면 운동 시간과 경로 기록을 시작해요.</p><p><strong>화면을 잠그거나 다른 앱으로 이동하면 측정이 끝나요.</strong> 새로고침하거나 나가기 전에는 저장해 주세요.</p></div>
+      <button className="btn btn-primary" disabled={!sport} onClick={() => { setError(''); measurementId.current = crypto.randomUUID(); kept.current = false; tracker.current.start(sport); }}>{sport ? `${SPORT_LABEL[sport]} 위치 확인 후 시작` : '종목을 선택해 주세요'}</button><Link className="tracking-secondary" to="/activities">기록 목록으로</Link></>}
+    {waiting && <><div className="tracking-location-prep" role="status"><p>{track.message}</p><p className="tracking-help">탁 트인 야외에서 이 화면을 켜 두세요.</p></div><button className="btn btn-ghost" onClick={() => tracker.current.stop()}>취소</button></>}
+    {running && <dl className="tracking-metrics"><div><dt>운동 시간</dt><dd>{String(Math.floor(seconds / 3600)).padStart(2, '0')}:{String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</dd></div><div><dt>이동 거리</dt><dd>{(track.distance / 1000).toFixed(2)} <small>km</small></dd></div></dl>}
+    {!waiting && track.message && !['GPS 수집 중','측정을 종료했어요. 기록을 저장해 주세요.'].includes(track.message) && <p role="status">{track.message}</p>}
+    {running && <><p>{track.awake ? '화면을 잠그거나 다른 앱으로 이동하면 측정이 끝나요.' : '화면이 자동으로 꺼지지 않게 켜 두고, 이 화면에 머물러 주세요.'}</p><button className="btn btn-primary" onClick={() => tracker.current.stop()}>측정 종료</button></>}
     {error && <div role="alert"><p>{error}</p><a href="/activities" target="_blank" rel="noreferrer">새 탭에서 운동 목록 확인</a></div>}
   </main>;
 }

@@ -3,19 +3,18 @@
 .activity-library .activity-library-heading .record-tabs{flex:none;gap:24px;margin:0;border:0}
 .activity-library .activity-library-heading .record-tabs a{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px 2px}
 .activity-library .activity-library-heading h1{font-size:clamp(26px,3vw,32px);margin:0}
-.activity-library .record-entry-grid{gap:14px;margin-bottom:22px}
-.activity-library .record-entry{display:flex;flex-direction:row;align-items:center;gap:16px;min-height:100px;padding:18px 20px;border:1px solid #dfe5df;border-radius:18px;background:#fff;color:var(--ink)}
-.activity-library .record-entry-icon{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;background:#edf3ef;color:#315b46}
+.activity-library .record-entry-grid{gap:12px;margin-bottom:12px}
+.activity-library .record-entry{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:52px;padding:10px 16px;border:1px solid #dfe5df;border-radius:14px;background:#fff;color:var(--ink)}
+.activity-library .record-entry-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:#edf3ef;color:#315b46}
 .activity-library .record-entry-icon svg{width:25px;height:25px}
 .activity-library .record-entry-manual .record-entry-icon{background:#fff0e9;color:#b63c10}
 .activity-library .record-entry-copy{min-width:0;flex:1}
-.activity-library .record-entry strong{display:block;margin:0 0 5px;font-size:18px;line-height:1.4;letter-spacing:-.03em;overflow-wrap:anywhere}
+.activity-library .record-entry strong{display:block;margin:0 0 2px;font-size:16px;line-height:1.4;letter-spacing:-.03em;overflow-wrap:anywhere}
 .activity-library .record-entry p{margin:0;color:var(--ink-2);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .activity-library .record-entry-tag{display:block;margin-bottom:4px;color:#315b46;font-size:11px;font-weight:700;opacity:1}
 .activity-library .record-entry-arrow{flex:none;color:#66746d;font-size:27px;font-weight:400;line-height:1}
-.activity-library .record-history-heading{align-items:center;margin:18px 0 0;gap:12px}
 .record-history-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
-.activity-library .record-history-tools a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 12px;border:1px solid #dfe5df;border-radius:10px;background:#fff;color:var(--ink-2);font-size:12px;text-decoration:none}
+.activity-library .record-history-tools a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 10px;border:1px solid #dfe5df;border-radius:10px;background:#fff;color:var(--ink-2);font-size:14px;text-decoration:none}
 .activity-library .record-sport-filters{padding:12px 0;gap:7px}
 .activity-library .record-date-filter{border-color:#dfe5df;margin:4px 0 16px}
 .activity-library .record-period-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:14px;align-items:start;padding:12px 16px;border:0;background:none}
@@ -25,22 +24,20 @@
 .activity-library .activity-filter-actions .btn{min-height:48px;min-width:70px;padding:10px 16px;border-radius:10px}
 .activity-library .activity-filter-actions .btn:first-child{background:#203e34;color:#fff;border-color:#203e34}
 .activity-library .activity-library-results{margin-top:16px}
-.activity-library .activity-library-caption{font-size:12px;padding-bottom:12px}
+.activity-library>.gps-drafts{margin-top:24px}
+.activity-library .activity-library-caption{align-items:center;flex-wrap:wrap;font-size:12px;padding-bottom:12px}
+.activity-library .activity-library-caption h2{font-size:18px;color:var(--ink)}
+.activity-library>.record-history-tools{margin-top:24px;padding-top:16px;border-top:1px solid #dfe5df}
+.activity-library #activity-history{scroll-margin-top:90px}
 .activity-library :is(.record-sport-filters button,.activity-filter-actions button,.record-history-tools a):focus-visible{outline:3px solid #a34225;outline-offset:3px}
 @media(hover:hover){.activity-library .record-entry:hover,.activity-library .record-history-tools a:hover{border-color:#8ca797;background:#fbfcfb}}
 @media(max-width:639px){
- .activity-library .record-entry-grid{gap:10px;margin-bottom:18px}
- .activity-library .record-entry{position:relative;align-items:flex-start;gap:10px;padding:14px;min-height:112px}
- .activity-library .record-entry-icon{width:32px;height:32px;border-radius:10px}
- .activity-library .record-entry-icon svg{width:20px;height:20px}
- .activity-library .record-entry strong{font-size:16px;margin-bottom:6px}
- .activity-library .record-entry p{font-size:11px}
+ .activity-library .record-entry-grid{gap:8px;margin-bottom:12px}
+ .activity-library .record-entry{align-items:center;padding:12px;min-height:52px}
+ .activity-library .record-entry-icon{display:none}
  .activity-library .record-entry-arrow{display:none}
- .activity-library .record-history-heading{flex-wrap:wrap}
- .activity-library .record-history-tools a{min-height:44px;padding:8px 10px}
  .activity-library .record-period-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:14px}
  .activity-library .record-period-fields>.field{grid-column:auto}
  .activity-library .record-period-fields .activity-filter-actions{grid-column:1/-1;margin-top:0;justify-self:stretch}
 }
-@media(max-width:420px){.activity-library .record-entry{flex-direction:column}.activity-library .record-entry-icon{width:30px;height:30px}.activity-library .record-entry strong{font-size:16px}.activity-library .record-entry-grid{gap:8px}}
 @media(max-width:359px){.activity-library .record-period-fields{grid-template-columns:minmax(0,1fr)}}

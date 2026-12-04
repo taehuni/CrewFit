@@ -31,8 +31,8 @@ export default function PublicProfileForm({ userId, profile, mode="all" }) {
     } catch (cause) { setError(cause.message); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <section className={'card stack profile-settings'+(mode==='privacy'?' profile-privacy-card':'')} aria-labelledby={"public-profile-title-"+mode}>
-    <h2 id={"public-profile-title-"+mode}>{mode==='nickname'?'활동 닉네임':mode==='privacy'?'공개 범위':'닉네임과 공개 설정'}</h2>
+  return <section className={'card stack profile-settings'+(mode==='privacy'?' profile-privacy-card':'')} aria-label={mode==='nickname'?'닉네임 설정':undefined} aria-labelledby={mode==='nickname'?undefined:"public-profile-title-"+mode}>
+    {mode!=='nickname'&&<h2 id={"public-profile-title-"+mode}>{mode==='privacy'?'공개 범위':'닉네임과 공개 설정'}</h2>}
     <form className="form" onSubmit={submit}>
       {mode!=='privacy'&&<Field id="profile-nickname" label="닉네임" value={form.nickname} maxLength={20} required disabled={busy} onChange={event => change('nickname', event.target.value)} />}
       {mode!=='nickname'&&<><div className="profile-privacy-choice"><label className="field">운동 기록 공개 범위<select aria-describedby={'record-privacy-help-'+mode} value={form.activity_visibility} disabled={busy} onChange={event => change('activity_visibility', event.target.value)}>{Object.entries(RECORD_VISIBILITY).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

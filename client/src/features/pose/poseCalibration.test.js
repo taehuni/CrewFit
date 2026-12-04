@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {analyzeExercise,createExerciseFeedback} from './exerciseAnalysis.js';
 import {createPoseCalibration} from './poseCalibration.js';
+import {createRepCounter} from './poseAnalysis.js';
 
 const blank=()=>Array.from({length:33},()=>({x:0,y:0,visibility:0}));
 function landmarks(points){const rows=blank();for(const [index,x,y] of points)rows[index]={x,y,visibility:.95};return rows;}
@@ -75,4 +76,16 @@ test('side changes and long frame gaps require a fresh baseline before resuming'
   assert.equal(run.repeat(squat(),11).ready,false);
   assert.equal(run.repeat(squat(),4).ready,true);
  }
+});
+
+test('a new camera baseline preserves completed reps without bridging an unfinished movement',()=>{
+ const counter=createRepCounter();let time=0;
+ const send=(angle,n=1)=>{let value;for(let i=0;i<n;i++)value=counter.update(angle,time+=120);return value;};
+ send(175,3);send(90,6);assert.equal(send(175,3).count,1);
+ send(90,3);send(null);
+ const gate=createPoseCalibration({counter});
+ const update=(valid,angle=175)=>gate.update({pose:{valid,angle},feedback:{ready:valid},time:time+=120});
+ assert.deepEqual(update(false),{ready:false,rep:{count:1,phase:'waiting'}});
+ update(true);update(true);assert.equal(update(true).rep.count,1);
+ send(90,6);assert.equal(send(175,3).count,2);
 });

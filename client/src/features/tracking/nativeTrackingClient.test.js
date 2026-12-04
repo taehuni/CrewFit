@@ -14,6 +14,33 @@ test('summary polls need no coordinates, and idle cannot leak an old route', () 
   assert.deepEqual(normalizeNativeSnapshot({ ...snapshot(), points: undefined }, true).points, []);
   assert.deepEqual(normalizeNativeSnapshot({ ...snapshot(), status: 'idle' }).points, []);
 });
+test('native start time survives waiting, stopped and restored snapshots including summary polls', () => {
+  const startedAt = Date.parse('2026-12-01T23:59:30+09:00');
+  for (const status of ['waiting', 'running', 'done']) {
+    assert.equal(normalizeNativeSnapshot({ ...snapshot(), status, startedAt }).startedAt, startedAt);
+    assert.equal(normalizeNativeSnapshot({ ...snapshot(), status, startedAt, points: undefined }, true).startedAt, startedAt);
+  }
+  assert.equal(normalizeNativeSnapshot(snapshot()).startedAt, undefined, 'older saved sessions remain readable');
+  assert.equal(normalizeNativeSnapshot({ ...snapshot(), status: 'idle', startedAt }).startedAt, undefined, 'clearing removes the previous start');
+  for (const startedAt of [0, -1, NaN, Infinity, 8640000000000000, '2026-12-01T14:59:30Z']) {
+    assert.throws(() => normalizeNativeSnapshot({ ...snapshot(), startedAt }));
+  }
+});
+test('native preparation has no elapsed time or start date, and idle keeps a retry reason without a route', async () => {
+  const client = createNativeTrackingClient({ snapshot: async () => ({ ...snapshot(), status: 'waiting', elapsed: 0, distance: 0, points: [] }) });
+  const waiting = await client.snapshot(owner);
+  assert.equal(waiting.elapsed, 0);
+  assert.equal(waiting.startedAt, undefined);
+  assert.equal(waiting.status, 'waiting');
+  assert.equal(waiting.distance, 0);
+  assert.deepEqual(waiting.points, []);
+  const retry = normalizeNativeSnapshot({ ...snapshot(), status: 'idle', message: '창가나 야외에서 다시 시도해 주세요.' });
+  assert.equal(retry.elapsed, 0);
+  assert.equal(retry.sessionId, undefined);
+  assert.deepEqual(retry.points, []);
+  assert.match(retry.message, /다시 시도/);
+  assert.equal(normalizeNativeSnapshot({ status: 'idle', message: 'x'.repeat(500) }).message.length, 300);
+});
 test('malformed native results never reach save UI', () => {
   for (const changed of [{ sessionId: 'x' }, { sport: 'swimming' }, { elapsed: 21600001 }, { distance: -1 }, { points: [[91, 1, 100]] }, { points: [[37, 127, 100], [37, 127, 100]] }, { status: 'unknown' }]) {
     assert.throws(() => normalizeNativeSnapshot({ ...snapshot(), ...changed }));

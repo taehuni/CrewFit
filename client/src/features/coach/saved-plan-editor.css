@@ -20,11 +20,13 @@
    places it left with the calendar right, so reading/Tab order matches. */
 .saved-plan-calendar .plan-calendar{padding:8px}
 .saved-plan-calendar .plan-calendar-head{margin-bottom:2px}
-.saved-plan-calendar .plan-calendar-head button{width:40px;height:40px}
-.saved-plan-calendar .plan-calendar-week span{padding:4px 0}
+.saved-plan-calendar .plan-calendar-head button{width:44px;height:44px}
+.saved-plan-calendar .plan-calendar-week span{padding:4px 0;font-size:12px}
 .saved-plan-calendar .plan-calendar-days{gap:1px}
-.saved-plan-calendar .plan-calendar-days button{min-height:40px;gap:3px;border-radius:10px}
+.saved-plan-calendar .plan-calendar-days button{min-height:44px;gap:3px;border-radius:10px;font-size:14px}
 .saved-plan-calendar .plan-calendar-footer{margin-top:6px;padding-top:4px}
+.saved-plan-calendar .plan-calendar-footer small{font-size:12px}
+.saved-plan-calendar .plan-calendar-footer button{min-height:44px;min-width:44px;padding:8px;font-size:13px}
 .saved-plan-calendar,.saved-plan-day{min-width:0}
 .saved-plan-refresh,.saved-plan-error{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-radius:12px;background:#f3f6ef;font-size:14px;line-height:1.6}
 .saved-plan-error{background:#fbefe9;color:#7a3a22}

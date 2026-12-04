@@ -21,6 +21,7 @@ export const queryKeys = {
   memberCrews: (viewerId, memberId) => ['members', viewerId, memberId, 'crews'],
   activities: (userId, filters = {}) => ['activities', userId, filters],
   activityList: (userId, filters) => ['activities', userId, 'list', filters],
+  activityMonth: (userId, month, sport) => ['activities', userId, 'month', month, sport],
   exerciseNames: (userId) => ['activities', userId, 'exerciseNames'],
   exerciseCatalog: (userId) => ['activities', userId, 'exerciseCatalog'],
   activity: (userId, activityId) => ['activities', userId, 'detail', activityId],

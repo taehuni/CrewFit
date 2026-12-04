@@ -4,6 +4,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useAuth} from '../auth/index.js';
 import {api} from '../../shared/api.js';
 import SportIcon from '../../shared/SportIcon.jsx';
+import {lockBodyScroll} from '../../shared/bodyScrollLock.js';
 import './partners.css';
 import ReservationSheet,{facilityPhotos} from './ReservationSheet.jsx';
 import './partner-polish.css';
@@ -18,7 +19,7 @@ export default function PartnersPage({embedded=false}){
  const origin=useRef(null);
  function openOffer(facility,offer){origin.current=document.activeElement;setSelected({facility,offer});setVisit(today);setError('');}
  function closeDialogs(){setSelected(null);setConfirm(null);setCompleted(null);origin.current?.focus();}
- useEffect(()=>{if(!selected&&!confirm&&!completed)return;const dialog=document.querySelector('.partner-sheet');const handler=e=>{if(e.key==='Escape'&&!lock.current){closeDialogs();}if(e.key==='Tab'){const items=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),a[href]')];if(!items.length)return;const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||!items.includes(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};document.addEventListener('keydown',handler);const previous=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.removeEventListener('keydown',handler);document.body.style.overflow=previous;};},[selected,confirm,completed]);
+ useEffect(()=>{if(!selected&&!confirm&&!completed)return;const dialog=document.querySelector('.partner-sheet');const handler=e=>{if(e.key==='Escape'&&!lock.current){closeDialogs();}if(e.key==='Tab'){const items=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),a[href]')];if(!items.length)return;const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||!items.includes(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};document.addEventListener('keydown',handler);const releaseScroll=lockBodyScroll(document.body);return()=>{document.removeEventListener('keydown',handler);releaseScroll();};},[selected,confirm,completed]);
  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10),max=new Date(Date.now()+9*3600000+90*86400000).toISOString().slice(0,10);
  async function reserve(e){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');const key=selected.offer.id+visit;if(pending.current?.key!==key)pending.current={key,id:crypto.randomUUID()};
   try{const saved=await api('/partners/reservations',{token,body:{id:pending.current.id,offerId:selected.offer.id,visitOn:visit}});await cache.invalidateQueries({queryKey:['partner-reservations',user.id]});setSelected(null);setReservationFilter('upcoming');setCompleted(saved);pending.current=null;setNotice('데모 예약 요청을 저장했어요. 아래 내 예약에서 결제 흐름을 체험해 보세요.');}catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}

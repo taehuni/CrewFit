@@ -82,6 +82,8 @@
 .crew-management { margin-top:40px; border-top:1px solid var(--line); padding-top:24px; }
 .crew-management > header,.crew-member-group li { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
 .crew-management > p { margin-top:12px; }
+.crew-management-tools { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.crew-management-tools .crew-form-note { flex:1 1 220px; margin:0; }
 .crew-member-group { margin:28px 0; }
 .crew-member-group h3 { font-size:1rem; margin-bottom:12px; }
 .crew-member-group ul { list-style:none; padding:0; }

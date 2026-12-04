@@ -3,6 +3,7 @@ import { isMobileTrackingDevice } from '../tracking/device.js';
 import {useNativeTrackingStatus} from '../tracking/NativeTrackingStatus.jsx';
 import {nativeTrackingEntry} from '../tracking/nativeTrackingNotice.js';
 import ActivityTimeline from './ActivityTimeline.jsx';
+import ActivityMonthView from './ActivityMonthView.jsx';
 import { Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button, Field, SPORT_LABEL } from '../../shared/ui.jsx';
@@ -31,7 +32,7 @@ function Filters({ filters, onFilter }) {
   </form>;
 }
 
-export default function ActivityListView({ filters, filterMessage, records, onFilter }) {
+export default function ActivityListView({ filters, filterMessage, records, onFilter, month, monthLog, today, onMonthChange }) {
   const trackingStatus = useNativeTrackingStatus();
   const gpsEntry = nativeTrackingEntry(trackingStatus);
   const [phoneGuide, setPhoneGuide] = useState(false);
@@ -39,6 +40,14 @@ export default function ActivityListView({ filters, filterMessage, records, onFi
   const items = records.data?.pages.flatMap(page => page.items) || [];
   const filtered = Boolean(filters.sport || filters.from || filters.to);
   const nextLock = useRef(false);
+  const history = useRef(null);
+  function showCalendarRecords(next) {
+    onFilter(next);
+    requestAnimationFrame(() => {
+      history.current?.focus({ preventScroll: true });
+      history.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    });
+  }
   async function more() {
     if (nextLock.current || records.isFetching) return;
     nextLock.current = true;
@@ -52,19 +61,18 @@ export default function ActivityListView({ filters, filterMessage, records, onFi
     <div className="record-entry-grid">
       <Link className="record-entry record-entry-gps" to="/activities/track" onClick={e => { if (!isMobileTrackingDevice(navigator)) { e.preventDefault(); setPhoneGuide(true); } }}>
         <span className="record-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
-        <div className="record-entry-copy">{['done','waiting','running'].includes(trackingStatus)&&<span className="record-entry-tag">{gpsEntry.tag}</span>}<strong>{gpsEntry.title}</strong><p>{['done','waiting','running'].includes(trackingStatus)?gpsEntry.detail:'러닝 · 걷기 · 자전거'}</p></div><span className="record-entry-arrow" aria-hidden="true">›</span>
+        <div className="record-entry-copy">{['done','waiting','running'].includes(trackingStatus)&&<span className="record-entry-tag">{gpsEntry.tag}</span>}<strong>{gpsEntry.title}</strong></div><span className="record-entry-arrow" aria-hidden="true">›</span>
       </Link>
       <Link className="record-entry record-entry-manual" to="/activities/new" state={{activitiesReturnTo:returnTo}}>
         <span className="record-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M15 3l6 6M11 13l-1 4 4-1 8-8a2 2 0 0 0-6-6l-5 11Z"/></svg></span>
-        <div className="record-entry-copy"><strong>직접 기록하기</strong><p>운동 시간 · 거리 · 헬스 세트</p></div><span className="record-entry-arrow" aria-hidden="true">›</span>
+        <div className="record-entry-copy"><strong>직접 기록하기</strong></div><span className="record-entry-arrow" aria-hidden="true">›</span>
       </Link>
     </div>
-    <Suspense fallback={<p>보관한 측정 확인 중…</p>}><GpsDraftList /></Suspense>
-    <div className="record-history-heading"><h2>내 운동</h2><div className="record-history-tools"><Link to="/pose#pose-history-title">자세 결과</Link><Link to="/activities/exercises" state={{activitiesReturnTo:returnTo}}>운동명 관리</Link></div></div>
+    {!filterMessage && monthLog && <ActivityMonthView month={month} log={monthLog} today={today} filters={filters} onMonthChange={onMonthChange} onFilter={showCalendarRecords}/>}
     <div className="record-sport-filters" role="group" aria-label="종목 빠른 선택">{['',...LIST_SPORTS].map(sport=><button type="button" key={sport} aria-pressed={filters.sport===sport} onClick={()=>onFilter({...filters,sport})}>{sport&&<SportIcon sport={sport}/>}<span>{SPORT_LABEL[sport]||'전체'}</span></button>)}</div>
     <section className="record-date-filter" aria-label="기간으로 찾기"><Filters key={returnTo} filters={filters} onFilter={onFilter} /></section>
-    <section className="activity-library-results" aria-label="운동 기록 목록" aria-busy={records.isFetching}>
-      <div className="activity-library-caption"><span>최신 날짜순</span><span role="status">{!filterMessage && records.data ? items.length + '건 표시' + (records.hasNextPage ? ' · 더 있음' : '') : ''}</span></div>
+    <section ref={history} tabIndex={-1} id="activity-history" className="activity-library-results" aria-label="운동 기록 목록" aria-busy={records.isFetching}>
+      <div className="activity-library-caption"><h2>{filters.from && filters.from === filters.to ? `${Number(filters.from.slice(5,7))}월 ${Number(filters.from.slice(8))}일 기록` : filters.from || filters.to ? '선택한 기간의 기록' : '전체 기록'}</h2><span role="status">{!filterMessage && records.data ? items.length + '개' + (records.hasNextPage ? ' · 더 있음' : '') : ''}</span></div>
       {filterMessage ? <p className="activity-list-message" role="alert">{filterMessage}</p>
         : records.isPending ? <p className="activity-list-message" role="status">운동 기록을 불러오고 있어요.</p>
         : !records.data && records.isError ? <div className="activity-list-message" role="alert"><p>기록을 불러오지 못했어요.</p><Button variant="ghost" onClick={() => records.refetch()}>다시 불러오기</Button></div>
@@ -76,5 +84,7 @@ export default function ActivityListView({ filters, filterMessage, records, onFi
           {records.hasNextPage && !records.isFetchNextPageError && <Button className="activity-list-more" variant="ghost" disabled={records.isFetching} onClick={more}>{records.isFetchingNextPage ? '불러오는 중…' : '더 보기'}</Button>}
         </>}
     </section>
+    <Suspense fallback={<p>보관한 측정 확인 중…</p>}><GpsDraftList /></Suspense>
+    <nav className="record-history-tools" aria-label="기록 관리"><Link to="/pose#pose-history-title">자세 결과</Link><Link to="/activities/exercises" state={{activitiesReturnTo:returnTo}}>운동명 관리</Link></nav>
   </div>;
 }

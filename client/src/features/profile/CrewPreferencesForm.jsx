@@ -28,14 +28,13 @@ export default function CrewPreferencesForm({ userId, profile, settings }) {
       running.current = false; setBusy(false);
     }
   }
-  return <section id="crew-preferences" className="card stack" aria-labelledby="crew-preferences-title">
-    <h2 id="crew-preferences-title">관심 운동과 활동 지역</h2>
-    <p className="crew-form-note">해보고 싶거나 좋아하는 운동을 여러 개 골라 주세요. 아직 정하지 않았다면 선택하지 않아도 괜찮아요. 관심 운동·지역·요일은 비공개이며 크루 추천에 사용해요.</p>
+  return <section id="crew-preferences" className="card stack" aria-label="관심 운동과 활동 지역">
+    <p className="crew-form-note">관심 운동·지역·요일은 비공개이며 크루 추천에 사용해요.</p>
     {regions.isPending && <p role="status">지역 목록을 불러오고 있어요.</p>}
     {regions.isError && <div role="alert"><p>지역 목록을 불러오지 못했어요.</p><button className="btn btn-ghost" onClick={() => regions.refetch()}>다시 조회</button></div>}
     <form className="crew-form" onSubmit={submit}><fieldset disabled={busy || !regions.isSuccess}>
       <div className="crew-form-pair">
-        <fieldset className="interest-sports"><legend>관심 운동 · 여러 개 선택 가능</legend>{Object.entries(SPORTS).map(([value,label])=><label key={value} className={form.interested_sports.includes(value)?"selected":""}><input type="checkbox" checked={form.interested_sports.includes(value)} onChange={event=>change("interested_sports",event.target.checked?[...form.interested_sports,value]:form.interested_sports.filter(sport=>sport!==value))}/><SportIcon sport={value}/><span>{label}</span></label>)}<p className="muted small">{form.interested_sports.length?`${form.interested_sports.length}개 선택했어요.`:"아직 찾는 중이에요. 다양한 운동의 크루를 둘러볼 수 있어요."}</p></fieldset>
+        <fieldset className="interest-sports"><legend>관심 운동 · 선택 사항 · 여러 개 선택 가능</legend>{Object.entries(SPORTS).map(([value,label])=><label key={value} className={form.interested_sports.includes(value)?"selected":""}><input type="checkbox" checked={form.interested_sports.includes(value)} onChange={event=>change("interested_sports",event.target.checked?[...form.interested_sports,value]:form.interested_sports.filter(sport=>sport!==value))}/><SportIcon sport={value}/><span>{label}</span></label>)}{form.interested_sports.length>0&&<p className="muted small">{form.interested_sports.length}개 선택</p>}</fieldset>
         <label>운동 레벨<select value={form.level} onChange={event => change('level', event.target.value)}><option value="">선택 안 함</option>{Object.entries(LEVELS).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
       <div className="crew-form-pair">

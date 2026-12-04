@@ -1,0 +1,42 @@
+/* Camera remains uncropped so that feet and joint landmarks stay visible. */
+.pose-capture-live .pose-studio {position:fixed;inset:0;z-index:900;margin:0;padding:0;border:0;border-radius:0;background:#111;width:100%;height:100%;height:100dvh;max-width:none;}
+.pose-capture-live .pose-studio>.pose-camera {position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;border-radius:0;background:#111;}
+.pose-capture-live .pose-studio>:not(.pose-camera) {display:none;}
+.pose-capture-live .pose-camera video,.pose-capture-live .pose-camera canvas {object-fit:contain;object-position:center;width:100%;height:100%;}
+.pose-camera-ui {position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;color:#fff;pointer-events:none;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:linear-gradient(#0009,transparent 38%,transparent 72%,#000a);}
+.pose-camera-ui button,.pose-camera-ui a {pointer-events:auto;}
+.pose-camera-ui[hidden] {display:none;}
+.pose-camera-toolbar {display:flex;justify-content:space-between;align-items:center;gap:16px;}
+.pose-camera-toolbar>div {display:grid;gap:3px;min-width:0;text-shadow:0 1px 5px #000;}
+.pose-camera-toolbar strong {font-size:18px;line-height:1.35;overflow-wrap:anywhere;}
+.pose-camera-toolbar span {font-size:12px;color:#fff;opacity:.85;}
+.pose-camera-flip {display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid #ffffff50;border-radius:50%;background:#151a19b8;color:#fff;cursor:pointer;}
+.pose-camera-flip svg {width:26px;height:26px;}
+.pose-camera-flip:disabled {opacity:.5;cursor:wait;}
+.pose-camera-readout {display:flex;align-items:flex-start;gap:16px;margin-top:22px;}
+.pose-camera-count {display:flex;align-items:baseline;gap:5px;flex:none;text-shadow:0 2px 8px #0008;}
+.pose-camera-count strong {font:700 clamp(44px,10vw,68px)/1 var(--font-num,var(--font-body));font-variant-numeric:tabular-nums;letter-spacing:-.03em;}
+.pose-camera-count span {font-size:15px;}
+.pose-camera-feedback {max-width:46ch;padding:12px 14px;border-radius:16px;background:#101714d9;line-height:1.5;overflow-wrap:anywhere;max-height:30dvh;overflow:auto;pointer-events:auto;}
+.pose-camera-feedback strong {font-size:12px;color:#ffd8c5;}
+.pose-camera-feedback p {margin:0;font-size:16px;font-weight:650;}
+.pose-camera-feedback strong+p {margin-top:4px;}
+.pose-camera-actions {margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:14px;}
+.pose-camera-finish {display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;width:min(100%,320px);padding:12px 22px;border:0;border-radius:99px;background:var(--accent,#ff510b);color:#20292a;font:700 16px/1.5 var(--font-body);cursor:pointer;}
+.pose-camera-finish span {font-size:15px;}
+.pose-camera-notice {margin:0;max-width:48ch;border-radius:12px;padding:8px 12px;background:#151a19dc;text-align:center;font-size:13px;line-height:1.5;}
+.pose-camera-recording {font-size:12px;text-shadow:0 1px 4px #000;}
+.pose-camera-actions>.btn {color:#fff;background:#151a19dc;border:1px solid #ffffff50;min-height:44px;}
+.pose-camera-ui button:focus-visible {outline:3px solid white;outline-offset:3px;}
+.pose-camera-preview-switch {position:absolute;right:12px;bottom:12px;z-index:4;}
+.pose-page.pose-capture-live .pose-studio>.pose-camera:has(.pose-countdown) {min-height:0;height:100%;}
+.pose-capture-live .pose-countdown,.pose-capture-live .pose-recognition-overlay {z-index:5;}
+@media (orientation:landscape) and (max-height:550px) {
+ .pose-camera-ui {padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom));}
+ .pose-camera-readout {flex-direction:column;gap:10px;margin-top:8px;max-width:32%;}
+ .pose-camera-feedback {max-height:34dvh;padding:8px 10px;}
+ .pose-camera-feedback p {font-size:14px;}
+ .pose-camera-count strong {font-size:40px;}
+ .pose-camera-actions {position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:30%;}
+ .pose-camera-finish {min-height:48px;}
+}

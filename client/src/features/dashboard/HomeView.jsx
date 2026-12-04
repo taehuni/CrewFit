@@ -1,20 +1,17 @@
 import HomeTodayPlan from './HomeTodayPlan.jsx';
+import HomeDayRecords from './HomeDayRecords.jsx';
 import { Link } from 'react-router';
-import { SPORT_LABEL } from '../../shared/ui.jsx';
-import { distanceFactor, distanceUnit } from '../activities/index.js';
-import { shortDate, weekLabel } from './week.js';
+import { weekLabel } from './week.js';
 import { GoalProgress } from '../goals/index.js';
 import './home.css';
-import SportIcon from '../../shared/SportIcon.jsx';
 
 function durationLabel(seconds) {
   const minutes = Math.floor(seconds / 60);
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-export default function HomeView({ log, days, today, offset, onWeekChange }) {
+export default function HomeView({ log, dayLog, days, today, selectedDate, onDayChange, offset, onWeekChange }) {
   const ready = !log.isPending && !log.isError && Boolean(log.data);
-  const records = ready ? log.data.recent : [];
   const totals = ready ? log.data.totals : null;
   const streak = ready ? log.data.streak : null;
   const emptyWeek = ready && totals.activity_count === 0;
@@ -46,44 +43,33 @@ export default function HomeView({ log, days, today, offset, onWeekChange }) {
         <ol className="home-week" aria-label="주간 운동 달력">
           {days.map((date, index) => {
             const count = ready ? (log.data.days.find(day => day.date === date)?.activity_count || 0) : null;
-            return <li key={date} aria-current={date === today ? 'date' : undefined} data-active={count > 0 || undefined}>
+            return <li key={date} data-active={count > 0 || undefined}><button type="button" aria-current={date === today ? 'date' : undefined} aria-pressed={date === selectedDate} aria-controls="home-day-plans home-day-records" aria-label={`${date.slice(0, 4)}년 ${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일${date === today ? ', 오늘' : ''}${count == null ? '' : `, 운동 ${count}회`}`} onClick={() => onDayChange(date)}>
               <span>{date === today ? '오늘' : ['월', '화', '수', '목', '금', '토', '일'][index]}</span>
               <strong>{Number(date.slice(8))}</strong>
               <span className="week-marks">{count > 0 ? `${count}회` : <span className="sr-only">{count == null ? (log.isPending ? '불러오는 중' : '조회 실패') : '운동 기록 없음'}</span>}</span>
-            </li>;
+            </button></li>;
           })}
         </ol>
+        {log.isError && <div className="home-log-message" role="alert"><p>주간 기록을 불러오지 못했어요.</p><button type="button" className="home-text-button" disabled={log.isFetching} onClick={() => log.refetch()}>{log.isFetching ? '확인 중…' : '주간 기록 다시 확인'}</button></div>}
       </section>
 
-      <HomeTodayPlan today={today}/>
+      <section className="home-selected-day" aria-labelledby="selected-day-title">
+        <h2 id="selected-day-title"><time dateTime={selectedDate}>{new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' }).format(new Date(`${selectedDate}T00:00:00Z`))}</time></h2>
+        <HomeTodayPlan today={today} selectedDate={selectedDate}/>
+        <HomeDayRecords log={dayLog} date={selectedDate} today={today}/>
+      </section>
 
       {(!ready || streak?.best > 0 || streak?.current > 0) && <section className="home-streak" aria-labelledby="streak-title">
         <header><h2 id="streak-title">연속 운동</h2><span>하루에 운동 기록 1개 이상</span></header>
         <dl aria-busy={log.isPending}>
           <div><dt>현재 연속</dt><dd><strong>{streak ? streak.current : '—'}</strong><span>일</span></dd></div>
           <div><dt>최고 연속</dt><dd><strong>{streak ? streak.best : '—'}</strong><span>일</span></dd></div>
-          <div><dt>오늘 운동</dt><dd className={streak?.today_done ? 'is-done' : undefined}><strong>{streak ? (streak.today_done ? '완료' : '아직') : '—'}</strong></dd></div>
+          <div><dt>오늘 운동</dt><dd className={`home-today-status${streak?.today_done ? ' is-done' : ''}`}><strong>{streak ? (streak.today_done ? '완료' : '기록 없음') : '—'}</strong></dd></div>
         </dl>
       </section>}
 
       {(!emptyWeek || log.data.goals?.length > 0) && <GoalProgress log={log} />}
 
-      {!emptyWeek && <section className="home-records" aria-labelledby="records-title">
-        <div className="home-records-head"><h2 id="records-title">운동 기록</h2><span>{ready ? `총 ${totals.activity_count}건${totals.activity_count > 50 ? ' · 최근 50건 표시' : ''}` : '선택한 주'}</span></div>
-        {log.isPending ? <div className="home-log-message" role="status">운동 기록을 불러오고 있어요.</div>
-          : log.isError ? <div className="home-log-message" role="alert"><p>기록을 불러오지 못했어요. 연결 상태를 확인해 주세요.</p><button type="button" className="home-text-button" onClick={log.refetch}>다시 불러오기</button></div>
-          : records.length ? <ul className="home-record-list">{records.map(record => (
-            <li key={record.id}>
-              <Link to={`/activities/${record.id}`} className="home-record-row" aria-label={`${shortDate(record.performed_on)} ${SPORT_LABEL[record.sport] || '운동'} 기록 상세`}>
-              <span className="record-date">{shortDate(record.performed_on)}</span>
-              <div className="record-title"><SportIcon sport={record.sport}/><strong>{SPORT_LABEL[record.sport] || '운동'}</strong></div>
-              <p>{record.distance_m != null && <span>{(record.distance_m / distanceFactor(record.sport)).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}<small>{distanceUnit(record.sport)}</small></span>}<span>{Math.floor(record.duration_sec / 60)}<small>분</small></span></p>
-              <span className="record-open" aria-hidden="true">›</span>
-              </Link>
-            </li>
-          ))}</ul>
-          : <div className="home-log-message"><p>이 주에 기록한 운동이 없어요.</p></div>}
-      </section>}
       <Link to="/store?category=facilities" className="home-partners-link"><span><strong>운동할 곳 찾기</strong><small>헬스·PT·체험 수업 · 제휴 서비스 미리보기</small></span><span aria-hidden="true">↗</span></Link>
     </div>
   );

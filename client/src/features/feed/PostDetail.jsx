@@ -41,7 +41,7 @@ export default function PostDetail(){
       <div className="feed-actions">{post.author_id===user.id && Object.hasOwn(KINDS,post.kind) && <Link className="btn btn-ghost" state={{feedFrom:back}} to={`/feed/${post.id}/edit`}>수정</Link>}
         {canPinPost(post,user.id) && <button className="btn btn-ghost post-pin-toggle" disabled={busy || query.isFetching} aria-pressed={post.is_pinned} onClick={pin}>{post.is_pinned?'고정 해제':'크루 상단 고정'}</button>}
         {(post.author_id===user.id || post.crews?.owner_id===user.id) && <button className="btn btn-ghost" disabled={busy} onClick={()=>setConfirm(true)}>삭제</button>}</div>
-      {confirm && <div className="post-confirm" role="group" aria-label="글 삭제 확인"><p>이 글을 삭제할까요? 삭제한 글은 복구할 수 없어요.</p><button className="btn btn-ghost" disabled={busy} onClick={()=>setConfirm(false)}>취소</button><button className="btn btn-primary" disabled={busy} onClick={remove}>{busy?'삭제 중…':'삭제 확인'}</button></div>}
+      {confirm && <div className="post-confirm" role="group" aria-label="글 삭제 확인"><p>이 글을 삭제할까요? 삭제한 글은 복구할 수 없어요.</p><button className="btn btn-ghost" disabled={busy} onClick={()=>setConfirm(false)}>취소</button><button className="btn btn-danger" disabled={busy} onClick={remove}>{busy?'삭제 중…':'글 삭제'}</button></div>}
       {error && <p className="feed-error" role="alert">{error}</p>}
       {error && <button className="btn btn-ghost" disabled={busy || query.isFetching} onClick={()=>{setError('');query.refetch();}}>글 다시 조회</button>}
       {message && <p role="status">{message}</p>}

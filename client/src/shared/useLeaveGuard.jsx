@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import {createLeaveGuardRegistry} from './leaveGuardRegistry.js';
 import {listenForLeaveGuardBack} from './leaveGuardBack.js';
+import {lockBodyScroll} from './bodyScrollLock.js';
 import { createPortal } from 'react-dom';
 import { useBlocker, useBeforeUnload } from 'react-router';
 import './leave-guard.css';
@@ -22,8 +23,7 @@ export function LeaveGuardProvider({children}) {
   useEffect(() => {
     if (!pending) return;
     const previous = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = lockBodyScroll(document.body);
     cancel.current?.focus();
     const trap = event => {
       if (event.key === 'Escape') { event.preventDefault(); blocker.reset(); }
@@ -34,7 +34,12 @@ export function LeaveGuardProvider({children}) {
     };
     const releaseBack = listenForLeaveGuardBack(window, () => blocker.reset());
     document.addEventListener('keydown', trap);
-    return () => { releaseBack(); document.removeEventListener('keydown', trap); document.body.style.overflow = previousOverflow; previous?.focus?.({ preventScroll: true }); };
+    return () => {
+      releaseBack();
+      document.removeEventListener('keydown', trap);
+      releaseScroll();
+      if (previous?.isConnected && !previous.closest('[inert]') && !document.querySelector('[role="alertdialog"][aria-modal="true"]')) previous.focus?.({ preventScroll: true });
+    };
   }, [pending, blocker]);
   const dialog = pending ? createPortal(<div className="leave-guard-overlay"><section className="leave-guard" role="alertdialog" aria-modal="true" aria-labelledby="leave-guard-title" aria-describedby="leave-guard-message">
     <h2 id="leave-guard-title">이 화면에서 나갈까요?</h2><p id="leave-guard-message">{message}</p>

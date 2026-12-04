@@ -26,6 +26,9 @@ export default function FeedPage({embeddedCrewId=null}){
   const images=usePostImages(rows.map(post=>post.image_path));
   const ids=rows.map(p=>p.id);
   const summaries=useQuery({queryKey:queryKeys.socialSummary(user.id,ids),queryFn:()=>loadSummaries(supabase,ids),enabled:ids.length>0,retry:false,staleTime:0});
+  // Refetch clears the error status; retain its retry button until newer data arrives.
+  const summaryError=summaries.isError||(summaries.isFetching&&summaries.errorUpdatedAt>summaries.dataUpdatedAt);
+  function retrySummaries(){if(!summaries.isFetching)return summaries.refetch({cancelRefetch:false});}
   useEffect(()=>{if(!location.state?.restoreFeed || restored.current===location.key || query.isFetching || images.isFetching || !rows.length)return;restored.current=location.key;let y=0;try{y=Number(sessionStorage.getItem('crewfit-scroll:'+location.pathname+location.search))||0;}catch{}const frame=requestAnimationFrame(()=>window.scrollTo(0,y));return()=>cancelAnimationFrame(frame);},[location.key,location.state,query.isFetching,images.isFetching,rows.length]);
   return <div className={embedded?'feed-embedded-layout':'feed-layout'}><div className={`feed-page${embedded?' crew-inline-feed':''}`}>
     <header className="feed-heading"><div><Heading>{embedded ? '크루 피드' : crewId ? `${context.data?.crew?.name || '크루'} 피드` : '피드'}</Heading><p>{crewId ? '공개 운동 이야기 · 크루 전용 글은 승인된 크루원에게만 보여요.' : '회원 모두에게 공개된 운동 이야기'}</p></div>
@@ -45,10 +48,9 @@ export default function FeedPage({embeddedCrewId=null}){
       {crewId && post.is_pinned && <p className="post-pin-label">고정글</p>}
       <header className="post-card-heading"><PostAuthor authorId={post.author_id} nickname={post.profiles?.nickname || '회원'} createdAt={post.created_at} visibility={post.visibility}/><span className="post-kind">{KINDS[post.kind]} 글</span></header>
       <FeedPostLink postId={post.id} className="feed-preview">{post.content}</FeedPostLink>
-      {(post.content.length>180||post.content.split('\n').length>4)&&<FeedPostLink postId={post.id} className="feed-read-more">이야기 전체 보기 ↗</FeedPostLink>}
       {post.image_path && <PostImage key={images.data?.[post.image_path] || post.image_path} url={images.data?.[post.image_path]} loading={images.isFetching} onRetry={()=>images.refetch()}/>}
       <ActivitySummary activity={post.activities}/>
-      <FeedReaction post={post} summary={summaries.data?.[post.id]} onRetry={()=>summaries.refetch()}/>
+      <FeedReaction post={post} summary={summaries.data?.[post.id]} summaryPending={summaries.isPending} summaryError={summaryError} summaryFetching={summaries.isFetching} onRetry={retrySummaries}/>
     </article>)}</div>
     {query.hasNextPage && <button className="btn btn-ghost" disabled={query.isFetching} onClick={()=>query.fetchNextPage()}>글 더 보기</button>}
   </div>{!embedded&&<FeedSidebar/>}</div>;

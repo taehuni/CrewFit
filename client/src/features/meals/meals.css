@@ -48,7 +48,8 @@
 .meal-detail-items, .meal-detail-note { margin-top: 32px; }
 .meal-detail h2 { margin-bottom: 16px; font-size: 1.125rem; }
 .meal-detail-items ul { list-style: none; border-top: 1px solid var(--ink); }
-.meal-detail-items li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, auto) minmax(110px, auto); gap: 16px; padding: 16px 4px; border-bottom: 1px solid var(--line); }
+.meal-detail-items li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, .4fr); gap: 16px; padding: 16px 4px; border-bottom: 1px solid var(--line); }
+.meal-detail-items li > * { min-width: 0; overflow-wrap: anywhere; }
 .meal-detail-items li span { color: var(--ink-2); font-size: .875rem; text-align: right; }
 .meal-detail-note > p { padding: 20px; border: 1px solid var(--line); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
 .meal-muted { color: var(--ink-2); font-size: .875rem; }
@@ -72,6 +73,7 @@
   .meal-fields { padding: 20px 16px; }
   .meal-detail-summary { padding: 20px 16px; gap: 12px; }
   .meal-detail-summary dd { font-size: 1.125rem; }
-  .meal-detail-items li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
-  .meal-detail-items li span:last-child { grid-column: 2; }
+  .meal-detail-items li { grid-template-columns: minmax(0, 1fr) minmax(0, .6fr); gap: 6px 12px; }
+  .meal-detail-items li > strong { grid-column: 1 / -1; }
+  .meal-detail-items li span:first-of-type { text-align: left; }
 }

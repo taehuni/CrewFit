@@ -1,7 +1,7 @@
 /* Shared visual language for the authenticated application. */
 .workspace { --radius:12px; --line:#dde2e5; --line-soft:#edf0f2; --paper:#f5f6f5; --ink:#20292a; --ink-2:#657071; }
 .workspace .card,.workspace .post-form,.workspace .crew-form { border-radius:18px; border:1px solid var(--line); box-shadow:0 4px 20px #17242104; }
-.workspace .btn { min-height:42px; border-radius:10px; font-size:.875rem; }
+.workspace .btn { min-height:44px; border-radius:10px; font-size:.875rem; }
 .workspace .btn-primary { box-shadow:0 3px 8px #e84b1014; }
 .workspace input:not([type=checkbox]):not([type=radio]):not([type=file]),.workspace select,.workspace textarea { border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:12px; max-width:100%; }
 .workspace input:focus,.workspace select:focus,.workspace textarea:focus { outline-color:#2b6255; }

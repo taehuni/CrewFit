@@ -1,4 +1,5 @@
 import GoogleLoginButton from './GoogleLoginButton.jsx';
+import { Capacitor } from '@capacitor/core';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { supabase } from '../../shared/supabaseClient.js';
@@ -29,7 +30,7 @@ export default function LoginPage() {
     <AuthLayout
       title={<>다시 운동할<br />시간이에요.</>}
       heading="로그인"
-      description="이메일 또는 구글 계정으로 기록을 이어가세요."
+      description={Capacitor.isNativePlatform() ? undefined : '이메일 또는 구글 계정으로 기록을 이어가세요.'}
     >
       <GoogleLoginButton disabled={busy} next={from}/><form className="form" onSubmit={onSubmit}>
         <Field id="email" name="email" type="email" label="이메일" autoComplete="email" inputMode="email" spellCheck={false} placeholder="name@example.com" required />
@@ -38,7 +39,7 @@ export default function LoginPage() {
         {unconfirmedEmail && <Link to="/verify-email" state={{ email: unconfirmedEmail }}>인증 메일 다시 받기</Link>}
         <Button type="submit" block disabled={busy}>{busy ? '로그인 중…' : '로그인'}</Button>
       </form>
-      <Link to="/signup" className="btn btn-ghost btn-block auth-secondary">무료로 시작하기</Link>
+      <Link to="/signup" className="btn btn-ghost btn-block auth-secondary">{Capacitor.isNativePlatform() ? '회원가입' : '무료로 시작하기'}</Link>
     </AuthLayout>
   );
 }

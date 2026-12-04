@@ -1,4 +1,5 @@
 import {createChatDrafts} from './chatDrafts.js';
+import {lockBodyScroll} from '../../shared/bodyScrollLock.js';
 import {useRef,useState,useEffect} from 'react';
 import {useNavigate,useLocation} from 'react-router';
 import './chat-dock.css';
@@ -25,8 +26,8 @@ export default function ChatDock(){
    for(const sibling of child.parentElement.children){if(sibling!==child){saved.push([sibling,sibling.inert]);sibling.inert=true;}}
    child=child.parentElement;
   }
-  const overflow=document.body.style.overflow;document.body.style.overflow='hidden';
-  return()=>{saved.forEach(([node,inert])=>{node.inert=inert;});document.body.style.overflow=overflow;};
+  const releaseScroll=lockBodyScroll(document.body);
+  return()=>{saved.forEach(([node,inert])=>{node.inert=inert;});releaseScroll();};
  },[open,mobile]);
  const rooms=useCrewRooms();const [roomId,setRoomId]=useState(null);const room=rooms.data?.find(r=>r.crew_id===roomId);const directs=useDirectRooms();const [peer,setPeer]=useState(null);const unread=[...(directs.data||[]),...(rooms.data||[])].reduce((sum,r)=>{const count=Number(r.unread);return sum+(Number.isFinite(count)&&count>0?Math.floor(count):0);},0);
  function selectPeer(profile){setPeer(profile);setView('direct');setOpen(true);requestAnimationFrame(()=>heading.current?.focus());}

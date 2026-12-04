@@ -1,16 +1,18 @@
-import { TRACKING_SPORTS, MAX_POINTS, validPoint } from './tracking.js';
+import { TRACKING_SPORTS, MAX_POINTS, validPoint, validTrackingStart } from './tracking.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const emptyNativeTrack = () => ({ status: 'idle', points: [], elapsed: 0, distance: 0, message: '', awake: false });
 export function normalizeNativeSnapshot(value, summaryOnly = false) {
-  if (value?.status === 'idle') return emptyNativeTrack();
+  if (value?.status === 'idle') return { ...emptyNativeTrack(), message: typeof value.message === 'string' ? value.message.slice(0, 300) : '' };
   if (!value || !['waiting', 'running', 'done'].includes(value.status) || !UUID.test(value.sessionId) ||
     !TRACKING_SPORTS.includes(value.sport) || !Number.isFinite(value.elapsed) || value.elapsed < 0 || value.elapsed > 21600000 ||
-    !Number.isFinite(value.distance) || value.distance < 0) throw new Error('측정 상태를 확인하지 못했어요. 다시 확인해 주세요.');
+    !Number.isFinite(value.distance) || value.distance < 0 ||
+    (value.startedAt != null && !validTrackingStart(value.startedAt))) throw new Error('측정 상태를 확인하지 못했어요. 다시 확인해 주세요.');
   const points = summaryOnly ? [] : value.points;
   if (!Array.isArray(points) || points.length > MAX_POINTS || points.some((p, i) => !validPoint(p) || (i > 0 && p[2] <= points[i - 1][2]))) {
     throw new Error('경로를 불러오지 못했어요. 기기의 측정 결과는 유지됩니다.');
   }
   return { status: value.status, sessionId: value.sessionId, sport: value.sport, points,
+    ...(value.startedAt != null ? { startedAt: value.startedAt } : {}),
     elapsed: value.elapsed, distance: value.distance, awake: false, notificationsEnabled: value.notificationsEnabled === true,
     message: typeof value.message === 'string' ? value.message.slice(0, 300) : '' };
 }

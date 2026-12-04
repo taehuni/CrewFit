@@ -1,9 +1,11 @@
-import {consumeSurfaceBack} from './nativeBack.js';
+import {consumeSurfaceBack, nativeBackAction} from './nativeBack.js';
+import { useAuth } from '../features/auth/AuthContext.jsx';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { Capacitor } from '@capacitor/core';
 
 export default function NavigationExperience() {
+  const { session } = useAuth();
   const location = useLocation(), navigationType = useNavigationType(), navigate = useNavigate();
   const positions = useRef(new Map()), previousPage = useRef(null), resetKey = useRef(null);
   const page = location.pathname + ':' + (new URLSearchParams(location.search).get('view') || '');
@@ -73,15 +75,16 @@ export default function NavigationExperience() {
       subscription = await App.addListener('backButton', ({ canGoBack }) => {
         if(consumeSurfaceBack(window))return;
         const goBack = () => {
-          if (canGoBack) navigate(-1);
-          else if (location.pathname !== '/home') navigate('/home', { replace: true });
-          else void App.minimizeApp();
+          const action = nativeBackAction({ pathname: location.pathname, canGoBack, signedIn: !!session });
+          if (action === 'history') navigate(-1);
+          else if (action === 'minimize') void App.minimizeApp();
+          else navigate(action, { replace: true });
         };
         goBack();
       });
       if (disposed) await subscription.remove();
     });
     return () => { disposed = true; void subscription?.remove(); };
-  }, [navigate, location.pathname]);
+  }, [navigate, location.pathname, !!session]);
   return null;
 }

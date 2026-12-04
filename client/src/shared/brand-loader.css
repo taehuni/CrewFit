@@ -1,0 +1,8 @@
+.brand-loader { box-sizing:border-box; min-height:100svh; min-height:100dvh; display:flex; flex-direction:column; background:var(--paper,#f4f5f7); color:var(--ink,#1e2229); text-align:center; }
+.brand-loader-stage { box-sizing:border-box; flex:1; min-height:320px; display:grid; place-items:center; padding:24px; }
+.brand-loader-lockup { display:flex; flex-direction:column; align-items:center; width:100%; gap:0; }
+.brand-loader-identity { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; }
+.brand-loader-mark { display:block; width:24px; height:24px; flex:none; }
+.brand-loader-word { font-family:var(--font-body,system-ui); font-size:28px; font-weight:800; line-height:1.2; letter-spacing:-.035em; }
+.brand-loader-tagline { margin:9px 0 0; font-size:18px; font-weight:650; line-height:1.5; letter-spacing:-.025em; }
+.brand-loader-footer { box-sizing:border-box; flex:none; width:100%; max-width:440px; min-height:88px; align-self:center; padding:0 24px max(44px,calc(env(safe-area-inset-bottom,0px) + 24px)); }

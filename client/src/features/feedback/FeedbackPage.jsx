@@ -79,12 +79,12 @@ export default function FeedbackPage() {
           <label className="feedback-date"><span>기준 날짜</span><input type="date" disabled={busy} value={date} max={kstToday()}
             onChange={event => { if (event.target.value) setDate(event.target.value); generate.reset(); }} /></label>
           <button type="button" className="btn btn-primary feedback-generate" disabled={busy || feedback.isFetching || !!feedback.error}
-            onClick={() => request()}>{busy ? '분석 중…' : result ? '최신 기록 반영하기' : '리포트 만들기'}</button>
+            onClick={() => request()}>{busy ? '분석 중…' : result ? '바뀐 기록 반영' : '리포트 만들기'}</button>
         </div>
       </section>
 
       <div className="feedback-control-note">
-        <p>{result?'기록이 달라졌다면 최신 기록을 반영해 주세요.':'기간을 바꾸면 저장된 리포트를 확인할 수 있어요.'}</p>
+        <p>{result?'기록 반영은 남은 분석 횟수를 쓰지 않아요.':'기간을 바꾸면 저장된 리포트를 확인할 수 있어요.'}</p>
         <AiDataNotice mode="report"/>
       </div>
       {result && feedback.error && <div className="feedback-state-error" role="alert">
@@ -109,9 +109,9 @@ export default function FeedbackPage() {
 
       {result && <section className="feedback-plan-bridge"><div><h3>추천 운동으로 계획 만들기</h3><p>가능한 날짜와 시간을 코칭 대화에서 조정해요.</p></div><Link className="btn btn-ghost" to="/coach?view=chat" state={{coachPrompt:feedbackCoachPrompt(result)}}>계획 상담하기</Link></section>}
       {result && <footer className="feedback-actions">
-        <div><p>기록이 같아도 새로 분석해요. 현재 기록을 사용하며, 재생성 횟수를 사용해요.</p>{generate.error && <p className="feedback-regenerate-error" role="alert">{feedbackError(generate.error)} 기존 리포트는 그대로 유지했어요.</p>}</div>
+        <div><p>기록이 그대로여도 새로 분석하며, 남은 횟수가 1회 줄어요.</p>{generate.error && <p className="feedback-regenerate-error" role="alert">{feedbackError(generate.error)} 기존 리포트는 그대로 유지했어요.</p>}</div>
         <button type="button" className="btn btn-ghost" disabled={busy || feedback.isFetching || !!feedback.error || result.remaining_regenerations === 0}
-          onClick={() => request(true)}>{`리포트 다시 생성 · ${result.remaining_regenerations}회 남음`}</button>
+          onClick={() => request(true)}>{`새로 분석 · ${result.remaining_regenerations}회 남음`}</button>
       </footer>}
       </div><div hidden={view!=='history'}><FeedbackHistory /></div>
       <p className="feedback-caution">AI 코칭은 의료 진단이 아닙니다. 통증이나 건강 문제는 전문가와 상담하세요.</p>

@@ -38,25 +38,29 @@
 .coach-page[data-coach-view=plans] .saved-plan-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(290px,340px); align-items:start; gap:28px; }
 .coach-page[data-coach-view=plans] .saved-plan-calendar { grid-column:2; grid-row:1; position:static; }
 .coach-page[data-coach-view=plans] .saved-plan-day { grid-column:1; grid-row:1; }
-.coach-page .saved-plan-day > article { background:#fff; border-color:#dfe6df; border-left:4px solid #89a393; border-radius:16px; padding:20px; }
+.coach-page .saved-plan-day > article { background:#fff; border-color:#dfe6df; border-left:4px solid #89a393; border-radius:16px; padding:16px; }
 .coach-page .saved-plan-day > article > small { color:#496357; font-weight:650; }
 .coach-page .saved-plan-day > article h3 { font-size:18px; line-height:1.5; }
 .coach-page .saved-plan-day > article p { line-height:1.8; }
-.coach-page .coach-saved-plan-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
-.coach-page .coach-saved-plan-top time { display:flex; align-items:baseline; gap:6px; font-size:21px; font-weight:750; color:#254a38; font-variant-numeric:tabular-nums; }
-.coach-page .coach-saved-plan-top time span { font-size:11px; font-weight:500; }
-.coach-page .coach-saved-plan-meta { display:flex; flex-wrap:wrap; gap:6px; font-size:12px; color:#466150; }
-.coach-page .coach-saved-plan-meta span { padding:4px 9px; background:#edf3ec; border-radius:8px; }
-.coach-page .coach-plan-notes { margin:16px 0; padding:14px 16px; background:#f7f9f5; border-radius:12px; min-width:0; }
-.coach-page .coach-plan-notes > strong { display:block; font-size:11px; color:#58705e; margin-bottom:8px; }
+.coach-page .coach-saved-plan-top { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px; color:var(--ink-2); }
+.coach-page .coach-saved-plan-top time { font-size:15px; font-weight:750; color:var(--ink); font-variant-numeric:tabular-nums; }
+.coach-page .saved-plan-title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; margin:6px 0; }
+.coach-page .saved-plan-title h3 { min-width:0; margin:0; overflow-wrap:anywhere; }
+.coach-page .saved-plan-title :is(.saved-plan-complete,.saved-plan-pending) { flex:none; margin:0; padding:3px 8px; border-radius:8px; font-size:12px; font-weight:600; line-height:1.5; }
+.coach-page .coach-plan-notes { margin:10px 0; min-width:0; }
 .coach-page .coach-plan-notes p { font-size:13px; margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
-.coach-page .coach-plan-notes p + p { border-top:1px solid #e4ebe0; padding-top:8px; margin-top:8px; }
-.coach-page .saved-plan-day .saved-plan-actions { justify-content:flex-end; gap:10px; }
-.coach-page .coach-saved article .saved-plan-actions > .btn { flex:0 1 auto; }
+.coach-page .coach-plan-notes p + p { margin-top:4px; }
+.coach-page .saved-plan-day .saved-plan-actions { gap:8px; margin-top:12px; }
+.coach-page .coach-saved .saved-workout-card .saved-plan-actions > .btn { flex:0 0 auto; padding:8px 10px; font-size:14px; }
+.coach-page .coach-saved .saved-workout-card .saved-plan-actions > .saved-plan-record { flex:1 1 90px; }
+@media(min-width:640px) { .coach-page .coach-saved .saved-workout-card .saved-plan-actions > .saved-plan-record { flex:0 1 auto; max-width:100%; } }
+.coach-page .coach-saved .saved-workout-card .plan-delete-footer > .coach-delete { padding:8px 10px; font-size:14px; }
 .coach-page .plan-day-heading { padding:8px 0 12px; border-bottom:1px solid #e1e6df; }
 .coach-page .plan-calendar { margin:0; border-color:#dfe6df; background:#f8faf7; }
-.coach-page .calendar-plan-tools { margin:0 0 16px; }
-.coach-page .calendar-plan-tools > button { min-height:44px; padding:10px 14px; font-size:13px; border-color:var(--line); }
+.coach-page .calendar-plan-tools { margin:4px 0 12px; }
+.coach-page .saved-plan-day .calendar-plan-tools > button { width:auto; min-height:44px; padding:6px 0; font-size:14px; border-color:transparent; background:transparent; color:var(--ink-2); }
+.coach-page .saved-plan-day .calendar-plan-tools > button:hover { color:var(--ink); text-decoration:underline; }
+.coach-page .saved-plan-day .plan-day-empty { padding:12px 0; margin:8px 0; background:transparent; color:var(--ink-2); }
 .coach-page[data-coach-view=proposal] > .coach-layout > :is(.coach-conversation,.coach-saved) { display:none; }
 .coach-review-panel { min-width:0; padding:28px; border:1px solid #dfe6df; border-radius:24px; background:white; scroll-margin-top:90px; }
 .coach-review-panel[hidden],.coach-review-panel > div[hidden] { display:none; }
@@ -89,14 +93,12 @@
  .coach-page[data-coach-view=plans] .saved-plan-day { width:100%; }
  .coach-page[data-coach-view=plans] .plan-calendar { max-width:none; }
  .coach-page .saved-plan-day > article { padding:16px; }
- .coach-page .coach-plan-notes { padding:12px; }
  .coach-page .coach-composer-heading span { font-size:10px; }
  .coach-page .coach-page-actions { display:flex; }
  .coach-review-panel { padding:16px; }
  .coach-review-panel > header { align-items:flex-start; flex-direction:column; }
  .coach-proposal-summary { gap:10px; padding:12px; margin-top:16px; }
  .coach-proposal-summary .btn { padding:8px 10px; font-size:12px; }
- .coach-page .coach-saved article .saved-plan-actions > .btn { flex:1 1 calc(50% - 5px); }
 }
 /* Controls stay inside the visible viewport, including keyboard resizing. */
 .coach-page .coach-composer-heading{flex-wrap:wrap}

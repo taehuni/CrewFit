@@ -41,15 +41,14 @@ export default function RealNameForm({ userId, initialName }) {
   }
 
   return (
-    <section className="card stack" aria-labelledby="member-name-heading">
-      <h2 id="member-name-heading">크루에서 알아볼 이름</h2>
+    <section className="card stack" aria-label="실명 설정">
       <form className="form" onSubmit={onSubmit}>
         <Field id="member-real-name" label="이름 (실명)" name="real_name" autoComplete="name"
           value={name} onChange={(event) => { setName(event.target.value); setMessage(''); }}
           maxLength={50} required disabled={busy}
           hint="본인과 가입이 승인된 크루의 크루장만 볼 수 있어요. 공개 프로필에는 닉네임이 표시돼요." />
         <FormMessage tone={tone}>{message}</FormMessage>
-        <Button type="submit" variant={changes.dirty ? 'primary' : 'ghost'} disabled={busy}>{busy ? '저장 중…' : '이름 저장'}</Button>
+        <div className="profile-settings-footer"><Button type="submit" variant={changes.dirty ? 'primary' : 'ghost'} disabled={busy}>{busy ? '저장 중…' : '이름 저장'}</Button></div>
       </form>
     </section>
   );

@@ -32,7 +32,7 @@ export default function CrewMembership({crew}) {
     {confirm ? <div className="crew-leave-confirm">
       <p>{pending?'가입 요청을 취소할까요?':'크루에서 탈퇴할까요? 크루 전용 글과 공유 기록에 대한 접근이 제한됩니다.'}</p>
       <button className="btn btn-ghost" disabled={busy} onClick={()=>setConfirm(false)}>돌아가기</button>
-      <button className="btn btn-primary" disabled={busy} onClick={()=>act(true)}>{busy?'처리 중…':pending?'요청 취소 확인':'탈퇴 확인'}</button>
+      <button className="btn btn-danger" disabled={busy} onClick={()=>act(true)}>{busy?'처리 중…':pending?'가입 요청 취소':'크루 탈퇴'}</button>
     </div> : pending || joined ? <>
       {pending && <p>크루장이 가입 요청을 확인하고 있어요.</p>}
       <button className="btn btn-ghost" disabled={busy} onClick={()=>{setConfirm(true);setMessage('');}}>{pending?'가입 요청 취소':'크루 탈퇴'}</button>

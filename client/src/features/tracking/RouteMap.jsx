@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {roundedDisplaySegments as displaySegments} from './routeDisplay.js';
 import {disposeMapResources,getMapSdkLoader} from './mapSdk.js';
 import {watchRouteViewport} from './routeViewport.js';
@@ -18,9 +18,11 @@ export default function RouteMap({ points }) {
   // Native polling returns fresh arrays even for the same finished route.
   // Only changed coordinates or an explicit retry should reload a failed map.
   const routeKey = JSON.stringify(points);
+  const segments = useMemo(() => displaySegments(points), [routeKey]);
+  const singlePoint = segments.length === 1 && segments[0].length === 1;
   useEffect(() => {
     let cancelled = false, viewport = null; const resources = {observer:null,map:null,overlays:[]}; setError(false);setReady(false);
-    const segments = displaySegments(points); if (!segments.length) { setError(true); return; }
+    if (!segments.length) return;
     const sdk = getMapSdkLoader();
     function clearMap() { const current=viewport;viewport=null;try { current?.stop(); } finally { disposeMapResources(resources); } }
     function showFallback(reason = 'load') { if (!cancelled) { setError(reason); clearMap(); } }
@@ -42,6 +44,8 @@ export default function RouteMap({ points }) {
       resources.observer = new ResizeObserver(fit); resources.observer.observe(target.current);
     }).catch(() => showFallback());
     return () => { cancelled = true; unsubscribe(); clearMap(); };
-  }, [routeKey, attempt]);
-  return <div className="route-preview" aria-busy={!ready&&!error}><div ref={target} className="route-map" hidden={Boolean(error)} style={{visibility:ready?'visible':'hidden'}} role="img" aria-label="GPS 운동 경로 지도" />{error && <><p>{error === 'coverage' ? '이 위치의 지도를 표시할 수 없어 경로만 보여드려요.' : '지도를 불러오지 못해 경로만 표시해요.'}</p><RouteOutline points={points}/><button type="button" className="btn btn-ghost" onClick={() => setAttempt(n => n + 1)}>지도 다시 불러오기</button></>}</div>;
+  }, [segments, attempt]);
+  if (!segments.length) return <div className="route-preview route-empty" role="status"><p>수집된 위치가 없어 지도를 표시할 수 없어요.</p></div>;
+  const previewLabel = singlePoint ? '위치' : '경로';
+  return <div className="route-preview" aria-busy={!ready&&!error}>{ready&&!error&&singlePoint&&<p className="route-location-note">수집된 위치 1개를 표시했어요. 이동 경로는 아직 없어요.</p>}<div ref={target} className="route-map" hidden={Boolean(error)} style={{visibility:ready?'visible':'hidden'}} role="img" aria-label={singlePoint ? 'GPS 수집 위치 지도' : 'GPS 운동 경로 지도'} />{error && <><p>{error === 'coverage' ? `이 위치의 지도를 표시할 수 없어 ${previewLabel}만 보여드려요.` : `지도를 불러오지 못해 ${previewLabel}만 표시해요.`}</p><RouteOutline points={points}/><button type="button" className="btn btn-ghost" onClick={() => setAttempt(n => n + 1)}>지도 다시 불러오기</button></>}</div>;
 }

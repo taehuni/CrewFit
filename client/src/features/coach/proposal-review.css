@@ -6,7 +6,7 @@
 .proposal-review .proposal-review-heading h3{margin:5px 0;font-size:18px;line-height:1.4}
 .proposal-review-heading>strong{flex-shrink:0;font-size:12px;color:#36584b;background:#edf3ef;padding:6px 10px;border-radius:20px}
 .proposal-review-weeks{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 10px}
-.proposal-review-weeks button,.proposal-review-selection button{border:1px solid #d8e1dc;border-radius:9px;background:#fff;color:#294e40;padding:8px 11px;font-size:12px;min-height:38px}
+.proposal-review-weeks button,.proposal-review-selection button{border:1px solid #d8e1dc;border-radius:9px;background:#fff;color:#294e40;padding:8px 11px;font-size:14px;min-height:44px}
 .proposal-review-weeks button[aria-pressed=true]{background:#203e34;border-color:#203e34;color:white}
 .proposal-review-selection{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0}
 .proposal-review .proposal-review-selection p{font-size:12px;margin:0;color:#63716b;line-height:1.6}
@@ -32,9 +32,9 @@
 .proposal-review-editor textarea{resize:vertical;line-height:1.7;font-weight:400;min-height:120px}
 .proposal-review-editor>small{font-size:11px;color:#68786f}
 .proposal-review-footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
-.proposal-review .proposal-review-footer p{flex:1;min-width:160px;margin:0;font-size:11px;color:#65736b;line-height:1.6}
-.proposal-review-footer .btn{font-size:13px;white-space:normal;min-height:44px}
-.proposal-review-footer .btn-primary{background:var(--accent-ink)}
+.proposal-review .proposal-review-footer p{flex:1;min-width:160px;margin:0;font-size:13px;color:#65736b;line-height:1.6}
+.proposal-review-footer .btn{font-size:15px;white-space:normal;min-height:48px}
+.coach-page .proposal-review-footer .btn-primary{background:var(--accent-ink);color:#fff}
 .proposal-review .proposal-review-error{color:#a32b1b;background:#fff0e9;border-radius:9px;padding:10px 12px;font-size:13px}
 .proposal-review :is(button,input,select,textarea):focus-visible{outline:3px solid #ef9d70;outline-offset:3px}
 .proposal-review button:disabled{cursor:default;opacity:.55}

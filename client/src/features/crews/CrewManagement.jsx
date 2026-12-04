@@ -44,8 +44,7 @@ export default function CrewManagement({ crew }) {
   if (crew.owner_id !== user.id) return null;
   const members = query.data?.pages.flatMap(page => page.members) || [];
   return <section className="crew-management" aria-label="크루장 관리" aria-busy={busy}>
-    <header><h2>크루원 관리</h2><button className="btn btn-ghost" disabled={busy || query.isFetching} onClick={refresh}>새로고침</button></header>
-    <p className="crew-form-note">이름은 승인된 크루원에 한해 크루장에게만 표시됩니다.</p>
+    <div className="crew-management-tools"><p className="crew-form-note">이름은 승인된 크루원에 한해 크루장에게만 표시됩니다.</p><button className="btn btn-ghost" disabled={busy || query.isFetching} onClick={refresh}>새로고침</button></div>
     {message && <p role="status">{message}</p>}
     {error && <p className="crew-error" role="alert">{error}</p>}
     {query.isPending ? <p role="status">회원 목록을 불러오고 있어요.</p> : query.isError ? <p role="alert">회원 목록을 불러오지 못했어요. 새로고침해 주세요.</p> : <>
@@ -67,7 +66,7 @@ export default function CrewManagement({ crew }) {
     {confirmation && <div className="crew-leave-confirm" role="group" aria-label="회원 관리 확인">
       <p>{confirmation.member.nickname} 님{confirmation.action === 'kick' ? '을 크루에서 내보낼까요? 크루 전용 콘텐츠 접근 권한을 잃습니다.' : '의 가입 요청을 거절할까요?'}</p>
       <button className="btn btn-ghost" disabled={busy} onClick={() => setConfirmation(null)}>취소</button>
-      <button className="btn btn-primary" disabled={busy} onClick={() => act(confirmation.member, confirmation.action)}>{busy ? '처리 중…' : '확인'}</button>
+      <button className="btn btn-danger" disabled={busy} onClick={() => act(confirmation.member, confirmation.action)}>{busy ? '처리 중…' : confirmation.action === 'kick' ? '크루에서 내보내기' : '가입 요청 거절'}</button>
     </div>}
   </section>;
 }

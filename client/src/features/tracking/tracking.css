@@ -11,6 +11,9 @@
 .route-map, .route-outline { width: 100%; height: 320px; background: #f1f3f6; border: 1px solid #d2d8e0; }
 .route-map[hidden] { display: none; }
 .route-preview { min-width: 0; }
+.route-empty { padding: 16px; border: 1px solid var(--line, #dce3dc); border-radius: 16px; background: var(--surface, #f2f5ef); color: var(--ink-2, #64776a); font-size: 14px; line-height: 1.7; }
+.route-empty p { margin: 0; }
+.route-location-note { margin: 0 0 10px; font-size: 14px; line-height: 1.6; }
 .tracking-sports { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border: 0; padding: 0; }
 .tracking-sports legend { margin-bottom: 12px; font-weight: 600; }
 .tracking-sports label { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 64px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
@@ -71,4 +74,31 @@
 .tracking-active>.btn{width:100%;min-width:0;min-height:60px}
 .tracking-active>.tracking-secondary{color:#d1dfd3}
 .tracking-page [role="status"]{font-size:14px}
+.tracking-location-prep{display:grid;gap:12px;min-width:0;padding:24px;border:1px solid var(--line,#dce4dc);border-radius:22px;background:var(--surface,#fff)}
+.tracking-location-prep strong{font-size:18px;line-height:1.5}
+.tracking-preparing>.btn{width:100%;min-width:0;white-space:normal}
 @media(max-width:380px){.tracking-page{padding:24px 16px 32px;gap:20px}.tracking-page .tracking-sports{gap:8px}.tracking-page .tracking-sports label{min-height:112px;border-radius:18px}.measurement-prep{padding:20px}.tracking-page .tracking-metrics{padding:24px 20px}.tracking-page .tracking-actions{flex-direction:column}.tracking-page .tracking-actions>*{min-width:0}}
+
+/* Results keep the route and outcome together; live measurement stays unchanged. */
+.tracking-page.tracking-result { gap:18px; }
+.tracking-result .measurement-heading { padding-bottom:0; }
+.tracking-result-summary { min-width:0; padding:12px; background:var(--surface,#fff); border:1px solid var(--line,#dce4dc); border-radius:24px; }
+.tracking-result-summary .route-map,.tracking-result-summary .route-outline { height:240px; border-radius:16px; }
+.tracking-result-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0; padding:18px 4px 8px; }
+.tracking-result-metrics > div { min-width:0; }
+.tracking-result-metrics dt { color:var(--ink-2,#64776a); font-size:11px; margin-bottom:6px; }
+.tracking-result-metrics dd { display:grid; gap:5px; margin:0; color:var(--ink,#20362d); font-size:clamp(18px,4.8vw,28px); font-weight:750; line-height:1.25; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.tracking-result-metrics dd > span { min-width:0; }
+.tracking-result-metrics .tracking-result-time dd { font-size:clamp(15px,4.2vw,24px); }
+.tracking-result-metrics small { font-size:11px; line-height:1.5; font-weight:500; letter-spacing:0; color:var(--ink-2,#64776a); }
+.tracking-result .tracking-result-state { align-self:flex-start; padding:4px 10px; border-radius:8px; background:#e9efe8; color:#45604d; font-size:12px; }
+.tracking-page.tracking-result .tracking-result-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.tracking-page.tracking-result .tracking-result-actions > .btn { min-width:0; min-height:52px; width:100%; }
+.tracking-result .tracking-result-actions .btn-primary { font-size:16px; }
+.tracking-result .tracking-result-actions .btn-ghost { background:transparent; border-color:#ccd7cc; }
+.tracking-result > .tracking-help { font-size:12px; }
+.tracking-result > .tracking-secondary { min-height:44px; display:flex; align-items:center; justify-content:center; }
+.tracking-result [role="group"] { padding:16px; border:1px solid var(--line,#dce4dc); border-radius:18px; display:grid; gap:12px; }
+.tracking-result [role="group"] > .btn { min-height:44px; white-space:normal; }
+@media(min-width:600px) { .tracking-page.tracking-result .tracking-result-actions { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:380px) { .tracking-result-summary { padding:10px; } .tracking-result-summary .route-map,.tracking-result-summary .route-outline { height:210px; } .tracking-result-metrics { padding:16px 0 6px; gap:6px; } }

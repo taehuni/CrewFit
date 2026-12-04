@@ -19,7 +19,8 @@ import {capturePoseFrames,supportedAiSelection} from './poseAiCapture.js';
 import {waitForPoseCountdown} from './poseCountdown.js';
 import {createPoseCalibration} from './poseCalibration.js';
 import {poseRoute} from './poseRoute.js';
-import {requestPoseCamera,attachPoseCamera,watchPoseCameraVisibility,poseCameraError} from './poseCamera.js';
+import {requestPoseCamera,attachPoseCamera,watchPoseCameraVisibility,poseCameraError,switchPoseCamera} from './poseCamera.js';
+import PoseCameraOverlay,{useCameraFocus} from './PoseCameraOverlay.jsx';
 import {exerciseRecordState} from '../activities/exerciseRecordDraft.js';
 import './pose.css';
 
@@ -59,7 +60,9 @@ function PoseMeasurement({historyOnly=false}){
  const history=useInfiniteQuery({queryKey:['pose-sessions',user?.id,'history'],initialPageParam:null,queryFn:({pageParam,signal})=>listPoseSessionPage({before:pageParam,expectedUserId:user.id,signal}),getNextPageParam:page=>page.nextCursor??undefined,enabled:!!user?.id,retry:(count,error)=>!storageUnavailable(error)&&count<2});
  const historyRows=[...new Map((history.data?.pages??[]).flatMap(page=>page.sessions).map(row=>[row.id,row])).values()];
  useEffect(()=>{if(location.hash==='#pose-history-title')document.getElementById('pose-history-title')?.scrollIntoView({block:'start'});},[location.hash,history.isPending]);
- const video=useRef(null),canvas=useRef(null),session=useRef(null),generation=useRef(0),counter=useRef(createRepCounter()),measuring=useRef(false),trackedSide=useRef(null);
+ const video=useRef(null),camera=useRef(null),canvas=useRef(null),session=useRef(null),generation=useRef(0),counter=useRef(createRepCounter()),measuring=useRef(false),trackedSide=useRef(null);
+ const [switching,setSwitching]=useState(false),[cameraNotice,setCameraNotice]=useState('');
+ useEffect(()=>{if(!cameraNotice)return;const timer=setTimeout(()=>setCameraNotice(''),4000);return()=>clearTimeout(timer);},[cameraNotice]);
  const initialExercise=new URLSearchParams(location.search).get('exercise');
  const initialLocal=Object.hasOwn(EXERCISE_GUIDES,initialExercise)?initialExercise:'squat';
  const initialView=EXERCISE_GUIDES[initialLocal].views[0].id;
@@ -74,7 +77,7 @@ function PoseMeasurement({historyOnly=false}){
  function cancelCountdown(){cancelPreparation();cancelAi();setStatus('ready');requestAnimationFrame(()=>prepareButton.current?.focus());}
  function cancelAi(){if(aiJob.current)cancelPreparation();const job=aiJob.current;aiJob.current=null;job?.abort();setAiState('idle');setAiResult(null);setAiError('');}
  async function classifyAi(){
-  if(!latestToken.current||!user?.id||!session.current||status!=='ready'||mode.current!=='ai'||aiJob.current||document.hidden)return;
+  if(!latestToken.current||!user?.id||!session.current||session.current.switching||status!=='ready'||mode.current!=='ai'||aiJob.current||document.hidden)return;
   const job=new AbortController(),owner=user.id,cameraGeneration=generation.current;aiJob.current=job;setAiState('countdown');setAiProgress(0);setAiResult(null);setAiError('');
   let timedOut=false,frames=[];const timeout=setTimeout(()=>{timedOut=true;job.abort();},30000);
   const current=()=>aiJob.current===job&&currentOwner.current===owner&&generation.current===cameraGeneration&&mode.current==='ai'&&Boolean(session.current);
@@ -100,9 +103,29 @@ function PoseMeasurement({historyOnly=false}){
  const feedbackEngine=useRef(createExerciseFeedback('squat','side')),calibrationGate=useRef(createPoseCalibration({counter:counter.current})),observations=useRef(new Map());
  const [feedback,setFeedback]=useState(null);
  const [status,setStatus]=useState('idle'),[stats,setStats]=useState(INITIAL),[error,setError]=useState(''),[facing,setFacing]=useState('user');
- useEffect(()=>{if(status!=='ended')return;const frame=requestAnimationFrame(()=>{resultHeading.current?.scrollIntoView({block:'start'});resultHeading.current?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[status]);
+ useEffect(()=>{
+  if(status!=='ended')return;
+  let focused=false,disposed=false,frame=null,observer=null;
+  const stopWatching=()=>{observer?.disconnect();observer=null;};
+  const scheduleFocus=()=>{
+   if(disposed||focused||frame!==null)return;
+   frame=requestAnimationFrame(()=>{
+    frame=null;
+    if(disposed||focused||document.hidden)return;
+    if(document.querySelector('[role="alertdialog"][aria-modal="true"]')){
+     if(!observer){observer=new MutationObserver(scheduleFocus);observer.observe(document.body,{childList:true});}
+     return;
+    }
+    const target=resultHeading.current;
+    if(!target?.isConnected)return;
+    target.scrollIntoView({block:'start'});target.focus({preventScroll:true});focused=true;stopWatching();
+   });
+  };
+  scheduleFocus();document.addEventListener('visibilitychange',scheduleFocus);
+  return()=>{disposed=true;if(frame!==null)cancelAnimationFrame(frame);stopWatching();document.removeEventListener('visibilitychange',scheduleFocus);};
+ },[status]);
  useEffect(()=>{setPreparationDelayed(false);if(status!=='calibrating')return;const timer=setTimeout(()=>setPreparationDelayed(true),12000);return()=>clearTimeout(timer);},[status]);
- function dispose(){recorder.current?.dispose();recorder.current=null;cancelPreparation();cancelAi();generation.current++;measuring.current=false;const s=session.current;session.current=null;if(s){cancelAnimationFrame(s.frame);s.stream?.getTracks().forEach(t=>t.stop());s.model?.close();}if(video.current)video.current.srcObject=null;canvas.current?.getContext('2d').clearRect(0,0,canvas.current.width,canvas.current.height);}
+ function dispose(){setSwitching(false);setCameraNotice('');recorder.current?.dispose();recorder.current=null;cancelPreparation();cancelAi();generation.current++;measuring.current=false;const s=session.current;session.current=null;if(s){cancelAnimationFrame(s.frame);s.stream?.getTracks().forEach(t=>t.stop());s.model?.close();}if(video.current)video.current.srcObject=null;canvas.current?.getContext('2d').clearRect(0,0,canvas.current.width,canvas.current.height);}
  function stop(message='측정을 마쳤어요. 결과를 확인한 뒤 내 계정에 저장할 수 있어요.'){
   const m=measurement.current,wasMeasuring=measuring.current;
   const finishedRecorder=recorder.current;recorder.current=null;finishedRecorder?.stop();
@@ -115,7 +138,7 @@ function PoseMeasurement({historyOnly=false}){
   dispose();setStatus(wasMeasuring?'ended':'idle');setStats(old=>({...old,angle:null,message}));
  }
  async function beginMeasurement(){
-  if(!user?.id||status!=='ready'||mode.current==='ai'||preparation.current||document.hidden||!session.current)return;
+  if(!user?.id||status!=='ready'||mode.current==='ai'||preparation.current||document.hidden||!session.current||session.current.switching)return;
   const chosen={...selection.current};
   const job=new AbortController(),owner=user.id,id=generation.current;preparation.current=job;
   applySelection(chosen);setStatus('countdown');
@@ -160,9 +183,9 @@ function PoseMeasurement({historyOnly=false}){
   clearRecording();measurement.current=null;setResult(null);setSaveState('idle');setSaveError('');
   dispose();counter.current.reset();feedbackEngine.current=createExerciseFeedback(exercise,view);feedbackEngine.current.reset();observations.current.clear();setFeedback(null);setStats(INITIAL);setError('');
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){setError('이 주소에서는 카메라를 켤 수 없어요. CrewFit의 보안 연결(https) 주소로 다시 접속해 주세요.');return;}
-  const id=generation.current,s={stream:null,model:null,frame:0};session.current=s;setStatus('loading');let cameraReady=false,modelTimeout=null;
+  const id=generation.current,s={stream:null,model:null,frame:0,size:{width:exercise==='pushup'?640:480,height:exercise==='pushup'?480:640}};session.current=s;setStatus('loading');let cameraReady=false,modelTimeout=null;
   try{
-   s.stream=await requestPoseCamera({facing,width:exercise==='pushup'?640:480,height:exercise==='pushup'?480:640});
+   s.stream=await requestPoseCamera({facing,...s.size});
    if(id!==generation.current){s.stream.getTracks().forEach(t=>t.stop());return;}
    s.stream.getVideoTracks().forEach(t=>{t.onended=()=>{if(id===generation.current)stop('카메라 연결이 종료됐어요. 다시 연결해 주세요.');};});
    if(!await attachPoseCamera(s.stream,video.current,{isCurrent:()=>id===generation.current}))return;
@@ -177,6 +200,7 @@ function PoseMeasurement({historyOnly=false}){
    let last=0,lastVideo=-1;
    function tick(now){
     if(id!==generation.current)return;
+    if(s.switching){s.frame=requestAnimationFrame(tick);return;}
     try{const v=video.current,c=canvas.current;
      if(v?.readyState>=2&&now-last>=120&&v.currentTime!==lastVideo){last=now;lastVideo=v.currentTime;c.width=v.videoWidth;c.height=v.videoHeight;
       if(mode.current==='ai'&&!measuring.current&&!calibration.current){c.getContext('2d').clearRect(0,0,c.width,c.height);s.frame=requestAnimationFrame(tick);return;}
@@ -209,6 +233,28 @@ function PoseMeasurement({historyOnly=false}){
  }
  const active=['loading','ready','countdown','calibrating','running'].includes(status);
  const aiBusy=['countdown','capturing','analyzing'].includes(aiState);
+ const immersive=status==='running'||status==='calibrating'||countdown!==null||aiBusy;
+ useCameraFocus(immersive,camera,`${status}:${countdown!==null}:${aiBusy}`);
+ async function flipCamera(){
+  const s=session.current;
+  if(!s?.previewReady||s.switching||countdown!==null||aiBusy||status==='loading')return;
+  const id=generation.current,next=facing==='user'?'environment':'user';
+  s.switching=true;setSwitching(true);setCameraNotice('');
+  const recording=recorder.current;recorder.current=null;recording?.stop();
+  counter.current.update(null,performance.now());trackedSide.current=null;
+  feedbackEngine.current=createExerciseFeedback(exercise,view);
+  calibrationGate.current=createPoseCalibration({front:guide.front,counter:counter.current});
+  setFeedback(null);if(measuring.current)setCalibrating(true);
+  const current=()=>session.current===s&&generation.current===id;
+  try{
+   const changed=await switchPoseCamera({stream:s.stream,video:video.current,facing:next,...s.size,isCurrent:current});
+   if(!changed||!current())return;
+   s.stream=changed.stream;setFacing(changed.facing);
+   s.stream.getVideoTracks().forEach(track=>{track.onended=()=>{if(current())stop('카메라 연결이 종료됐어요.');};});
+   setCameraNotice(changed.facing===facing?'전환할 다른 카메라가 없어요.':recording?'전환 전까지의 영상은 결과에서 보관할 수 있어요.':'');
+  }catch(error){if(current()){stop();setError(error.code==='camera_switch_timeout'?'카메라 전환이 오래 걸려 종료했어요. 측정한 결과는 아래에서 확인해 주세요.':poseCameraError(error));}}
+  finally{if(current()){s.switching=false;setSwitching(false);}}
+ }
  const liveObservation=feedback?.ready?feedback.items.find(item=>item.state==='observe'&&!['depth','angle'].includes(item.key)):null;
  const guardDialog=useLeaveGuard(active||Boolean(clip)||Boolean(result&&saveState!=='saved'), active?'화면을 나가면 카메라가 꺼지고 이번 측정은 저장되지 않아요. 나갈까요?':'아직 보관하지 않은 측정 결과 또는 영상이 있어요. 저장하지 않고 나갈까요?');
  useEffect(()=>{if(!active)return;const lock=createPoseScreenLock(navigator.wakeLock);void lock.start();return()=>{void lock.stop();};},[active]);
@@ -216,7 +262,7 @@ function PoseMeasurement({historyOnly=false}){
   if(measuring.current||preparation.current||calibration.current||status==='loading'||savingLock.current||(nextExercise===exercise&&nextView===view)||!canReplaceResult())return;clearRecording();measurement.current=null;cancelAi();setResult(null);setSaveState('idle');setSaveError('');applySelection({exercise:nextExercise,view:nextView});if(status!=='ready')setStatus('idle');setStats(INITIAL);setFeedback(null);setError('');observations.current.clear();counter.current.reset();
  }
  const selectionPanel=selectionMode==='manual'?<section className="pose-selection" hidden={active} aria-label="직접 운동 선택">
-   <div className="pose-section-label"><h2>{guide.scope}</h2><Link to="/pose">운동 바꾸기</Link></div>
+   <div className="pose-section-label"><h2>촬영 설정</h2><Link to="/pose">운동 바꾸기</Link></div>
    <div className="pose-direction"><strong>촬영 방향</strong><div role="group" aria-label="촬영 방향">{guide.views.map(v=><button key={v.id} type="button" disabled={active||saveState==='saving'} aria-pressed={view===v.id} onClick={()=>changeMode(exercise,v.id)}>{v.label}</button>)}</div></div>
    {guide.front&&<p className="pose-selection-caption">정면에서는 무릎 움직임만 확인해요. 횟수는 측면에서 측정해요.</p>}
   </section>:null;
@@ -236,9 +282,15 @@ function PoseMeasurement({historyOnly=false}){
     {!active&&selectionMode==='manual'&&<p className="pose-selected-method">{guide.front?'무릎 움직임 확인 · 횟수 미측정':guide.framing}</p>}
     {!active&&<div className="pose-camera-entry"><div className="pose-controls"><label>촬영 카메라<select value={facing} onChange={e=>setFacing(e.target.value)}><option value="user">전면 카메라</option><option value="environment">후면 카메라</option></select></label><button className="btn btn-primary" disabled={saveState==='saving'} onClick={()=>void start()}>{status==='ended'?(selectionMode==='ai'?'새 동작 찾아보기':'같은 운동 다시 측정'):'카메라 켜기'}</button></div></div>}
     {error&&!active&&<div className="pose-camera-recovery"><p className="pose-error" role="alert">{error}</p><Link className="btn" to="/pose">다른 운동 선택</Link><Link className="btn" to="/activities/new?sport=gym" state={selectionMode==='manual'?exerciseRecordState({owner:user?.id,name:guide.label,returnTo:`/pose?view=local&exercise=${exercise}`}):undefined}>운동 직접 기록</Link></div>}
-    <div className={`pose-camera ${facing==='user'?'pose-mirror':''}`}>
+    <div ref={camera} className={`pose-camera ${facing==='user'?'pose-mirror':''}`}>
      <video ref={video} muted playsInline/><canvas ref={canvas} aria-hidden="true"/>
-     {active&&countdown===null&&status!=='running'&&<button className="pose-stop-overlay" onClick={()=>stop()} aria-label={status==='running'?'측정 종료하고 카메라 끄기':'카메라 끄기'}>■ {status==='running'?'측정 종료':'카메라 끄기'}</button>}
+     {status==='loading'&&<button type="button" className="pose-stop-overlay" onClick={()=>stop('카메라 연결을 취소했어요. 다시 시작할 수 있어요.')}>카메라 연결 취소</button>}
+     {status==='ready'&&!aiBusy&&countdown===null&&<><button className="pose-stop-overlay" onClick={()=>stop()}>카메라 끄기</button><button type="button" className="btn pose-camera-preview-switch" disabled={switching} onClick={flipCamera}>{switching?'전환 중…':'카메라 전환'}</button></>}
+     {immersive&&<PoseCameraOverlay label={selectionMode==='ai'&&!['running','calibrating'].includes(status)?'동작 자동 인식':guide.label} detail={guide.viewLabel}
+      metric={status==='running'&&!guide.front?stats.count:undefined} feedback={calibrating?(preparationDelayed?'몸 전체와 발끝이 보이게 촬영 위치를 조정해 주세요.':guide.setup):stats.message} feedbackLabel={guide.front?'무릎 움직임 관찰':calibrating?'기준 자세 확인':liveObservation?'다음 동작에서 확인':undefined}
+      busy={switching} hidden={countdown!==null||aiBusy} onSwitch={flipCamera} onFinish={()=>stop()} notice={cameraNotice} recording={recordState==='recording'}>
+      {status==='calibrating'&&<button type="button" className="btn" disabled={switching} onClick={cancelCountdown}>{preparationDelayed?'촬영 위치 다시 맞추기':'준비 취소'}</button>}
+     </PoseCameraOverlay>}
      {countdown!==null&&<div className="pose-countdown" role="status" aria-live="assertive" aria-atomic="true"><span>{selectionMode==='ai'?'동작 인식 준비':'측정 준비'}</span><strong>{countdown}</strong><p>화면에서 떨어져 몸 전체가 보이게 준비하세요.</p><button type="button" className="btn" autoFocus onClick={cancelCountdown}>준비 취소</button></div>}
      {selectionMode==='ai'&&['capturing','analyzing'].includes(aiState)&&<div className="pose-recognition-overlay" role="status" aria-live="polite"><strong>{aiState==='capturing'?'천천히 동작을 보여 주세요':'동작을 확인하고 있어요'}</strong><span>{aiState==='capturing'?`${aiProgress}/4장 촬영 · 몸 전체가 보이게`:'잠시 편하게 쉬어 주세요'}</span><button className="btn" type="button" onClick={cancelCountdown}>인식 취소</button></div>}
      {!active&&<div className="pose-placeholder"><PoseIllustration exercise={exercise} front={selectionMode==='ai'||guide.front}/><strong>{selectionMode==='ai'?'몸 전체와 기구가 보이게 준비해 주세요':guide.front?'정면에서 양쪽 다리가 보이게':exercise==='pushup'?'옆에서 몸 전체가 보이게':exercise==='lunge'?'옆에서 앞다리와 발끝이 보이게':'옆에서 몸과 발끝이 보이게'}</strong></div>}
@@ -266,13 +318,13 @@ function PoseMeasurement({historyOnly=false}){
    {history.hasNextPage&&<button type="button" className="btn btn-ghost" disabled={history.isFetching} onClick={()=>history.fetchNextPage()}>{history.isFetchingNextPage?'불러오는 중…':history.isFetchNextPageError?'이전 결과 다시 불러오기':'이전 측정 더보기'}</button>}
   </section>;
  if(historyOnly)return <div className="pose-page pose-history-page">{guardDialog}<Link className="pose-back" to="/pose">← 운동 선택으로</Link>{historyPanel}</div>;
- return <div className={`pose-page ${!active&&status!=='ended'?'pose-idle':''} ${active?'pose-active':''} ${status==='ready'?'pose-preparing':''} ${status==='ended'?'pose-ended':''} ${status==='running'||status==='calibrating'||countdown!==null||aiBusy?'pose-focused':''}`}>
+ return <div className={`pose-page ${!active&&status!=='ended'?'pose-idle':''} ${active?'pose-active':''} ${status==='ready'?'pose-preparing':''} ${status==='ended'?'pose-ended':''} ${immersive?'pose-focused pose-capture-live':''}`}>
   {guardDialog}
   <Link className="pose-back" to="/coach">← 코칭으로</Link>
 
   {active&&<h1 className="pose-active-title">자세 측정 · {selectionMode==='ai'&&!['calibrating','running'].includes(status)?'동작 자동 인식':guide.label}</h1>}
   <header className="pose-page-heading"><div><h1>{status==='ended'?'내 움직임 돌아보기':'자세 측정'}</h1></div><Link className="pose-history-link" to="/pose?view=history#pose-history-title">지난 측정 보기 ↗</Link></header>
-  {!active&&<div className="pose-entry-links"><Link to="/pose">운동 선택으로</Link><Link to="/pose?view=criteria">운동별 측정 기준</Link></div>}
+  {!active&&<div className="pose-entry-links">{(selectionMode==='ai'||status==='ended')&&<Link to="/pose">운동 선택으로</Link>}<Link to="/pose?view=criteria">운동별 측정 기준</Link></div>}
   {status!=='ended'&&selectionPanel}
   <div className={`pose-layout ${status!=='ended'?'pose-layout-single':''}`}>
    {status==='ended'?<>{guidePanel}{studioPanel}</>:studioPanel}

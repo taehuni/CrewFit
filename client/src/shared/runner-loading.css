@@ -1,0 +1,33 @@
+.loading-runner { display:block; width:clamp(160px,44vw,176px); max-width:100%; height:auto; aspect-ratio:120/132; overflow:visible; flex:none; }
+.loading-runner .runner-skin { fill:#e9ad86; }
+.loading-runner .runner-shirt { fill:#ff4f0f; }
+.loading-runner .runner-ink { fill:#1e2229; }
+.loading-runner .is-back .runner-skin { fill:#c68b66; }
+.loading-runner .is-back .runner-shirt { fill:#d8430d; }
+.loading-runner .is-back .runner-ink { fill:#12151a; }
+.loading-runner-thigh,.loading-runner-shin,.loading-runner-upper,.loading-runner-fore { transform-box:view-box; }
+.loading-runner-thigh { transform-origin:58px 68px; transform:rotate(22deg); }
+.loading-runner-shin { transform-origin:58px 94px; transform:rotate(18deg); }
+.loading-runner-upper { transform-origin:64px 42px; transform:rotate(-40deg); }
+.loading-runner-fore { transform-origin:64px 56px; transform:rotate(-95deg); }
+.loading-runner-thigh.is-back { transform:rotate(-40deg); }
+.loading-runner-shin.is-back { transform:rotate(35deg); }
+.loading-runner-upper.is-back { transform:rotate(35deg); }
+.loading-runner-fore.is-back { transform:rotate(-55deg); }
+.loading-runner-shadow { transform-origin:58px 126px; }
+@media(prefers-reduced-motion:no-preference) {
+  .loading-runner[data-animated="true"] .loading-runner-thigh { animation:loading-runner-thigh 800ms cubic-bezier(.45,0,.55,1) infinite; animation-delay:var(--runner-phase); }
+  .loading-runner[data-animated="true"] .loading-runner-shin { animation:loading-runner-shin 800ms cubic-bezier(.45,0,.55,1) infinite; animation-delay:var(--runner-phase); }
+  .loading-runner[data-animated="true"] .loading-runner-upper { animation:loading-runner-upper 800ms cubic-bezier(.45,0,.55,1) infinite; animation-delay:var(--runner-phase); }
+  .loading-runner[data-animated="true"] .loading-runner-fore { animation:loading-runner-fore 800ms cubic-bezier(.45,0,.55,1) infinite; animation-delay:var(--runner-phase); }
+  .loading-runner[data-animated="true"] .is-back { animation-delay:calc(var(--runner-phase) - 400ms); }
+  .loading-runner[data-animated="true"] .loading-runner-body { animation:loading-runner-bounce 400ms ease-in-out infinite; animation-delay:var(--runner-bounce-phase); }
+  .loading-runner[data-animated="true"] .loading-runner-shadow { animation:loading-runner-shadow 400ms ease-in-out infinite; animation-delay:var(--runner-bounce-phase); }
+}
+/* Contact, support, push-off, heel recovery, knee drive, and reach. */
+@keyframes loading-runner-thigh { 0%,100% { transform:rotate(-26deg); } 17% { transform:rotate(-6deg); } 33% { transform:rotate(22deg); } 50% { transform:rotate(18deg); } 67% { transform:rotate(-45deg); } 83% { transform:rotate(-40deg); } }
+@keyframes loading-runner-shin { 0%,100% { transform:rotate(10deg); } 17% { transform:rotate(28deg); } 33% { transform:rotate(18deg); } 50% { transform:rotate(105deg); } 67% { transform:rotate(95deg); } 83% { transform:rotate(35deg); } }
+@keyframes loading-runner-upper { 0%,100% { transform:rotate(35deg); } 17% { transform:rotate(16deg); } 33% { transform:rotate(-15deg); } 50% { transform:rotate(-40deg); } 67% { transform:rotate(-18deg); } 83% { transform:rotate(12deg); } }
+@keyframes loading-runner-fore { 0%,100% { transform:rotate(-55deg); } 17% { transform:rotate(-65deg); } 33% { transform:rotate(-85deg); } 50% { transform:rotate(-95deg); } 67% { transform:rotate(-85deg); } 83% { transform:rotate(-65deg); } }
+@keyframes loading-runner-bounce { 0%,100% { transform:translateY(0); } 35% { transform:translateY(1.5px); } 85% { transform:translateY(-1.5px); } }
+@keyframes loading-runner-shadow { 0%,100% { transform:scaleX(.95); } 35% { transform:scaleX(1); } 85% { transform:scaleX(.9); } }

@@ -14,7 +14,8 @@ import PoseVideo,{uploadPoseVideo} from './PoseVideo.jsx';
 import PoseConsentPanel from './PoseConsentPanel.jsx';
 import {api} from '../../shared/api.js';
 import useLeaveGuard from '../../shared/useLeaveGuard.jsx';
-import {requestPoseCamera,attachPoseCamera,watchPoseCameraVisibility,poseCameraError} from './poseCamera.js';
+import {requestPoseCamera,attachPoseCamera,watchPoseCameraVisibility,poseCameraError,switchPoseCamera} from './poseCamera.js';
+import PoseCameraOverlay,{useCameraFocus} from './PoseCameraOverlay.jsx';
 import {poseNoPhotoChoice,poseTimerRequested} from './poseRoute.js';
 import {exerciseRecordState,exerciseReturnSelection} from '../activities/exerciseRecordDraft.js';
 import './pose-vision-result.css';
@@ -36,12 +37,31 @@ export default function PoseVisionMeasurement({pickerFilter,onPickerFilterChange
  const [videoReviewId,setVideoReviewId]=useState(null);
  // Time-only is kept as its own explicit choice, even when the exercise has photo criteria.
  const [timerOnly,setTimerOnly]=useState(()=>initial==='other'||Boolean(restored?.timerOnly)||poseTimerRequested(location.search)&&Boolean(visionCriteria(initial))),[cameraFree,setCameraFree]=useState(false);
- const video=useRef(null),studio=useRef(null),resultHeading=useRef(null),picker=useRef(null),run=useRef(null),prepare=useRef(null),mounted=useRef(true),upload=useRef(null),saveLock=useRef(false),recordingId=useRef(null);
+ const video=useRef(null),camera=useRef(null),studio=useRef(null),resultHeading=useRef(null),picker=useRef(null),run=useRef(null),prepare=useRef(null),mounted=useRef(true),upload=useRef(null),saveLock=useRef(false),recordingId=useRef(null);
+ const [switching,setSwitching]=useState(false),[cameraNotice,setCameraNotice]=useState('');
  const selectedCriterion=visionCriteria(selected),custom=selected==='other';
  const criterion=timerOnly?null:selectedCriterion,label=selectedCriterion?.label||other.trim();
  const noPhoto=poseNoPhotoChoice(selected);
  const recordDraft=(extra={})=>exerciseRecordState({owner:user?.id,name:label,selection:{exercise:selected,timerOnly},...extra});
  const active=['loading','ready','countdown','running'].includes(status);
+ const immersive=!cameraFree&&!timerOnly&&['countdown','running'].includes(status);
+ useCameraFocus(immersive,camera,`${status}:${countdown!==null}`);
+ useEffect(()=>{if(!cameraNotice)return;const timer=setTimeout(()=>setCameraNotice(''),4000);return()=>clearTimeout(timer);},[cameraNotice]);
+ async function flipCamera(){
+  const current=run.current;
+  if(!current?.previewReady||current.switching||current.job||prepare.current)return;
+  current.switching=true;setSwitching(true);setCameraNotice('');
+  const recorder=current.recorder;current.recorder=null;recorder?.stop();
+  try{
+   const changed=await switchPoseCamera({stream:current.stream,video:video.current,facing:facing==='user'?'environment':'user',width:640,height:640,isCurrent:()=>mounted.current&&run.current===current});
+   if(!changed||run.current!==current)return;
+   current.stream=changed.stream;setFacing(changed.facing);setItems([]);setObservedAt(null);
+   setMessage(paused?'현재 카메라 화면에 몸 전체와 기구가 보이게 조정한 뒤 관찰 다시 시도를 눌러 주세요.':'현재 카메라 화면에 몸 전체와 기구가 보이게 준비해 주세요. 다음 관찰에서 자세를 다시 확인해요.');
+   current.stream.getVideoTracks().forEach(track=>{track.onended=()=>{if(run.current===current)finish();};});
+   setCameraNotice(changed.facing===facing?'전환할 다른 카메라가 없어요.':recorder?'전환 전까지의 영상은 결과에서 보관할 수 있어요.':'');
+  }catch(error){if(run.current===current){finish();setMessage(poseCameraError(error));}}
+  finally{if(mounted.current&&run.current===current){current.switching=false;setSwitching(false);}}
+ }
  // Preserve selection on browser Back, refresh and the manual form's Cancel, without putting names in a URL.
  useEffect(()=>{
   if(choosing||status!=='idle'||!label||!user?.id)return;
@@ -51,15 +71,29 @@ export default function PoseVisionMeasurement({pickerFilter,onPickerFilterChange
  },[choosing,status,label,selected,timerOnly,user?.id,location.pathname,location.search,location.state,navigate]);
  useEffect(()=>{if(status!=='running')return;const lock=createPoseScreenLock(navigator.wakeLock);void lock.start();return()=>{void lock.stop();};},[status]);
  const guard=useLeaveGuard(active||Boolean(result&&!saved)||Boolean(clip),'화면을 나가면 카메라가 꺼지고 보관하지 않은 결과와 영상은 사라져요. 나갈까요?');
- function cleanup(){prepare.current?.abort();prepare.current=null;const current=run.current;run.current=null;if(current){clearInterval(current.timer);current.job?.abort();current.recorder?.dispose();current.stream?.getTracks().forEach(track=>track.stop());}if(video.current)video.current.srcObject=null;}
+ function cleanup(){setSwitching(false);setCameraNotice('');prepare.current?.abort();prepare.current=null;const current=run.current;run.current=null;if(current){clearInterval(current.timer);current.job?.abort();current.recorder?.dispose();current.stream?.getTracks().forEach(track=>track.stop());}if(video.current)video.current.srcObject=null;}
  // A camera-free timer keeps counting in the background; only camera sessions stop when hidden.
  useEffect(()=>{mounted.current=true;const remove=watchPoseCameraVisibility({getSession:()=>run.current?.cameraFree?null:run.current,onHidden:()=>{if(!run.current?.cameraFree)finish();}});return()=>{mounted.current=false;remove();upload.current?.abort();cleanup();};},[]);
  useEffect(()=>{
   if(!['ended','loading','ready'].includes(status))return;
-  let focused=false;
-  const focusPanel=()=>{if(focused||document.hidden)return;const target=status==='ended'?resultHeading.current:studio.current;if(!target)return;target.scrollIntoView({block:'start'});target.focus({preventScroll:true});focused=true;};
-  const frame=requestAnimationFrame(focusPanel);document.addEventListener('visibilitychange',focusPanel);
-  return()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',focusPanel);};
+  let focused=false,disposed=false,frame=null,observer=null;
+  const stopWatching=()=>{observer?.disconnect();observer=null;};
+  const scheduleFocus=()=>{
+   if(disposed||focused||frame!==null)return;
+   frame=requestAnimationFrame(()=>{
+    frame=null;
+    if(disposed||focused||document.hidden)return;
+    if(document.querySelector('[role="alertdialog"][aria-modal="true"]')){
+     if(!observer){observer=new MutationObserver(scheduleFocus);observer.observe(document.body,{childList:true});}
+     return;
+    }
+    const target=status==='ended'?resultHeading.current:studio.current;
+    if(!target?.isConnected)return;
+    target.scrollIntoView({block:'start'});target.focus({preventScroll:true});focused=true;stopWatching();
+   });
+  };
+  scheduleFocus();document.addEventListener('visibilitychange',scheduleFocus);
+  return()=>{disposed=true;if(frame!==null)cancelAnimationFrame(frame);stopWatching();document.removeEventListener('visibilitychange',scheduleFocus);};
  },[status]);
  // Time-only record without camera permission or preview. No reps or pose evaluation.
  function startTimer(){
@@ -81,11 +115,11 @@ export default function PoseVisionMeasurement({pickerFilter,onPickerFilterChange
   if((result&&!saved||clip)&&!window.confirm('보관하지 않은 결과 또는 영상이 있어요. 지우고 새로 시작할까요?'))return;
   cleanup();setCameraFree(false);setResult(null);setSaved(false);setClip(null);setVideoReviewId(null);setRecordStatus('');setItems([]);setObservedAt(null);setObservationPhase('idle');setMessage('');setSeconds(0);setStatus('loading');setRecordConsent(false);
   const current={id:crypto.randomUUID(),owner:user.id,criterion, label,items:[],gate:createVisionGate(),recovery:createVisionRecovery(),stream:null,started:null};run.current=current;recordingId.current=current.id;
-  try{const stream=await requestPoseCamera({facing});if(!mounted.current||run.current!==current){stream.getTracks().forEach(track=>track.stop());return;}current.stream=stream;if(!await attachPoseCamera(stream,video.current,{isCurrent:()=>mounted.current&&run.current===current}))return;current.previewReady=true;stream.getVideoTracks().forEach(track=>track.onended=()=>{if(run.current===current)finish();});setStatus('ready');}
+  try{const stream=await requestPoseCamera({facing,width:640,height:640});if(!mounted.current||run.current!==current){stream.getTracks().forEach(track=>track.stop());return;}current.stream=stream;if(!await attachPoseCamera(stream,video.current,{isCurrent:()=>mounted.current&&run.current===current}))return;current.previewReady=true;stream.getVideoTracks().forEach(track=>track.onended=()=>{if(run.current===current)finish();});setStatus('ready');}
   catch(error){if(run.current!==current)return;cleanup();setStatus('idle');setMessage(poseCameraError(error));}
  }
  async function observe(current){
-  if(run.current!==current||!current.started||!current.criterion||document.hidden||!current.gate.begin())return;
+  if(run.current!==current||current.switching||!current.started||!current.criterion||document.hidden||!current.gate.begin())return;
   const job=new AbortController();current.job=job;setBusy(true);setObservationPhase('capturing');const timeout=setTimeout(()=>job.abort(),30000);
   const valid=()=>mounted.current&&run.current===current&&!job.signal.aborted;
   try{const response=await requestPoseObservation({capture:options=>capturePoseFrames(video.current,options),request:options=>{if(valid())setObservationPhase('analyzing');return api('/pose/feedback',options);},getToken:()=>latestToken.current,exercise:current.criterion.id,signal:job.signal,isCurrent:valid});if(!valid())return;
@@ -96,8 +130,12 @@ export default function PoseVisionMeasurement({pickerFilter,onPickerFilterChange
   }catch(error){if(mounted.current&&run.current===current){const recovery=current.recovery.failed(error);if(recovery.retry){setObservationPhase('retrying');setMessage(`분석 연결이 잠시 끊겼어요. 35초 뒤 다시 확인해요 (${recovery.failures}/2). 카메라와 시간 기록은 계속돼요.`);}else{current.gate.pause();setPaused(true);setObservationPhase('paused');setMessage(`${error.name==='AbortError'?'분석 응답을 받지 못했어요.':error.message||'관찰하지 못했어요.'} 자동 관찰을 멈췄어요. 연결을 확인한 뒤 다시 시도하거나 운동을 직접 기록할 수 있어요.`);}}}
   finally{clearTimeout(timeout);current.gate.end();if(current.job===job)current.job=null;if(mounted.current&&run.current===current)setBusy(false);}
  }
+ function cancelPreparation(){
+  if(!run.current||run.current.started||!prepare.current)return;
+  prepare.current.abort();prepare.current=null;setCountdown(null);setStatus('ready');
+ }
  async function begin(){
-  const current=run.current;if(!current||status!=='ready'||prepare.current)return;
+  const current=run.current;if(!current||current.switching||status!=='ready'||prepare.current)return;
   const job=new AbortController();prepare.current=job;setStatus('countdown');
   try{await waitForPoseCountdown({signal:job.signal,onTick:setCountdown});}catch{return;}
   if(run.current!==current||job.signal.aborted||document.hidden)return;prepare.current=null;setCountdown(null);current.started=Date.now();setStatus('running');setPaused(false);setMessage(current.criterion?'천천히 동작을 보여 주세요. 화면에서 확인할 수 있는 항목을 관찰해요.':'이 운동은 자세를 평가하지 않고 운동명과 시간만 남겨요.');
@@ -110,18 +148,25 @@ export default function PoseVisionMeasurement({pickerFilter,onPickerFilterChange
  function finish(){
   const current=run.current;if(!current)return;
   const recorder=current.recorder;current.recorder=null;recorder?.stop();
-  if(current.started){const duration=Math.max(1,Math.min(86400,Math.round((Date.now()-current.started)/1000)));try{setResult(buildPoseSession({id:current.id,measured_on:poseToday(),exercise:current.criterion?.id||'manual_other',view:current.criterion?'auto':'manual',exercise_label:current.criterion?null:current.label,reps:null,duration_seconds:duration,observations:current.items.map(({key,label,message,source_id})=>({key,label,message,source_id}))}));setSeconds(duration);setMessage('');}catch{setMessage('측정 요약을 만들지 못했어요. 결과 저장 형식을 확인해 주세요.');}}
+  if(current.started){const duration=Math.max(1,Math.min(86400,Math.round((Date.now()-current.started)/1000)));try{setResult(buildPoseSession({id:current.id,measured_on:poseToday(),exercise:current.criterion?.id||'manual_other',view:current.criterion?'auto':'manual',exercise_label:current.criterion?null:current.label,reps:null,duration_seconds:duration,observations:current.items.map(({key,label,message,source_id})=>({key,label,message,source_id}))}));setItems(current.items);setSeconds(duration);setMessage('');}catch{setMessage('측정 요약을 만들지 못했어요. 결과 저장 형식을 확인해 주세요.');}}
   cleanup();setCountdown(null);setBusy(false);setPaused(false);setObservationPhase('ended');setStatus(current.started?'ended':'idle');
  }
  async function save(){if(!result||saved||saveLock.current||upload.current)return;saveLock.current=true;setSaving(true);try{await savePoseSession(result,{expectedUserId:user.id});if(!mounted.current)return;setSaved(true);setMessage('측정 결과를 저장했어요. 운동 기록은 따로 남길 수 있어요.');await Promise.allSettled([queryClient.invalidateQueries({queryKey:['pose-sessions',user.id]})]);}catch(error){if(mounted.current)setMessage(['pose_setup_required','pose_conflict'].includes(error.code)?error.message:'결과를 저장하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.');}finally{saveLock.current=false;if(mounted.current)setSaving(false);}}
  async function storeClip(){if(!clip||!saved||upload.current)return;const job=new AbortController();upload.current=job;setUploading(true);try{const existing=await api(`/pose/sessions/${clip.id}/video`,{token,signal:job.signal});if(!existing?.video)await uploadPoseVideo(clip.id,clip,token,job.signal);if(!mounted.current||job.signal.aborted)return;setVideoReviewId(clip.id);setClip(null);setMessage('영상 보관이 완료됐어요. 아래에서 보관 상태를 확인할 수 있어요.');}catch(error){if(!job.signal.aborted)setMessage(error.message);}finally{if(upload.current===job)upload.current=null;if(mounted.current)setUploading(false);}}
  function chooseExercise(id,name){setSelected(id);setOther(name);setTimerOnly(!visionCriteria(id));setCameraFree(false);setChoosing(false);requestAnimationFrame(()=>{studio.current?.scrollIntoView({block:'start'});studio.current?.focus({preventScroll:true});});}
- return <div className={`pose-page pose-vision-page ${!active&&status!=='ended'?'pose-idle':''} ${active?'pose-active':''} ${status==='ended'?'pose-vision-ended':''} ${status==='ready'?'pose-preparing':''} ${choosing?'pose-picker-page':''}`}>{guard}<Link className="pose-back" to="/coach">← 코칭으로</Link>{active&&<h1 className="pose-active-title">자세 측정 · {label}</h1>}<header className="pose-page-heading"><div><h1>{choosing?'어떤 운동을 할까요?':status==='ended'?'측정 결과':'자세 측정'}</h1></div>{!active&&status!=='ended'&&<Link className="pose-history-link" to="/pose?view=history#pose-history-title">지난 측정</Link>}</header>
+ return <div className={`pose-page pose-vision-page ${!active&&status!=='ended'?'pose-idle':''} ${active?'pose-active':''} ${status==='ended'?'pose-vision-ended':''} ${status==='ready'?'pose-preparing':''} ${choosing?'pose-picker-page':''} ${immersive?'pose-capture-live':''}`}>{guard}<Link className="pose-back" to="/coach">← 코칭으로</Link>{active&&<h1 className="pose-active-title">자세 측정 · {label}</h1>}<header className="pose-page-heading"><div><h1>{choosing?'어떤 운동을 할까요?':status==='ended'?'측정 결과':'자세 측정'}</h1></div>{!active&&status!=='ended'&&<Link className="pose-history-link" to="/pose?view=history#pose-history-title">지난 측정</Link>}</header>
  {!active&&status!=='ended'&&choosing&&<><div ref={picker} className="pose-picker-host"><PoseExercisePicker search={search} onSearch={setSearch} region={region} onRegionChange={setRegion} selected={selected} other={other} onSelect={chooseExercise} onCustom={()=>{setSelected('other');setTimerOnly(true);setCameraFree(false);}} onOtherChange={setOther}/></div><div className="pose-entry-links pose-picker-links"><Link to="/pose?view=auto">운동 자동으로 찾기</Link><Link to="/pose?view=criteria">운동별 측정 기준</Link></div></>}
  <div className={`pose-vision-layout ${status!=='running'?'pose-layout-single':''}`} hidden={!selected||choosing}><section ref={studio} tabIndex={-1} className="pose-studio" hidden={status==='ended'}><div className="pose-studio-heading"><strong>{label||'운동 이름을 입력해 주세요'}</strong>{!active&&status!=='ended'&&<button type="button" className="btn btn-ghost" onClick={chooseAgain}>운동 다시 찾기</button>}</div>
  {!active&&status!=='ended'&&<div className="pose-camera-entry"><p className="pose-selected-method">{criterion?'사진 관찰 · 횟수 미측정':'운동 시간 기록 · 자세 평가 없음'}</p>{timerOnly?<div className="pose-controls"><button className="btn btn-primary" disabled={!label||saving||uploading} onClick={startTimer}>시간 기록 시작</button>{selectedCriterion&&<button type="button" className="btn btn-ghost" disabled={saving||uploading} onClick={()=>{setCameraFree(false);setTimerOnly(false);}}>사진 관찰로 바꾸기</button>}</div>:<div className="pose-controls"><label>촬영 카메라<select value={facing} onChange={event=>setFacing(event.target.value)}><option value="user">전면 카메라</option><option value="environment">후면 카메라</option></select></label><button className="btn btn-primary" disabled={!label||saving||uploading} onClick={openCamera}>카메라 켜기</button></div>}</div>}
  {status==='idle'&&message&&<div className="pose-camera-recovery"><p className="pose-error" role="status">{message}</p><button type="button" className="btn" disabled={!label||saving||uploading} onClick={startTimer}>카메라 없이 시간 기록</button><Link className="btn" to="/activities/new?sport=gym" state={recordDraft()}>운동 직접 기록</Link></div>}
- <div className={`pose-camera ${facing==='user'?'pose-mirror':''}`} hidden={timerOnly||cameraFree}><video ref={video} muted playsInline autoPlay/>{!active&&<div className="pose-placeholder"><strong>{label?`${label} 촬영 준비`:'운동 이름을 입력해 주세요'}</strong><span>{criterion?`${criterion.preferredView}에서 몸 전체와 기구가 보이게`:'몸 전체가 보이게 준비해 주세요.'}</span></div>}{status==='loading'&&<div className="pose-placeholder" role="status"><strong>카메라를 연결하고 있어요</strong><span>권한 안내가 나오면 카메라 사용을 허용해 주세요.</span><button className="btn" onClick={finish}>취소</button></div>}{countdown!==null&&<div className="pose-countdown"><strong>{countdown}</strong><span>몸 전체가 보이게 준비해 주세요</span><button className="btn" onClick={finish}>취소</button></div>}</div>
+ <div ref={camera} className={`pose-camera ${facing==='user'?'pose-mirror':''}`} hidden={timerOnly||cameraFree}><video ref={video} muted playsInline autoPlay/>
+ {status==='ready'&&<button type="button" className="btn pose-camera-preview-switch" disabled={switching} onClick={flipCamera}>{switching?'전환 중…':'카메라 전환'}</button>}
+ {immersive&&<PoseCameraOverlay label={label} detail="사진 관찰 · 횟수 미측정" metric={`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`} unit="경과"
+  feedback={observationPhase==='capturing'?'몸 전체와 기구가 보이게 동작을 보여 주세요.':observationPhase==='analyzing'?'피드백을 확인하고 있어요.':(items.find(item=>item.status==='improve')||items[0])?.message||message||'몸 전체가 보이게 준비해 주세요.'}
+  feedbackLabel={paused?'관찰 중단':items.length?'자세 피드백':undefined} busy={switching} switchDisabled={busy} hidden={countdown!==null} onSwitch={flipCamera} onFinish={finish} notice={cameraNotice} recording={recordStatus==='recording'}>
+  {paused&&<button className="btn" disabled={busy||switching} onClick={()=>{const current=run.current;if(current&&current.gate.remaining()<=0){current.recovery.reset();current.gate.resume();setPaused(false);void observe(current);}else setCameraNotice('잠시 후 관찰을 다시 시도해 주세요.');}}>관찰 다시 시도</button>}
+ </PoseCameraOverlay>}
+ {!active&&<div className="pose-placeholder"><strong>{label?`${label} 촬영 준비`:'운동 이름을 입력해 주세요'}</strong><span>{criterion?`${criterion.preferredView}에서 몸 전체와 기구가 보이게`:'몸 전체가 보이게 준비해 주세요.'}</span></div>}{status==='loading'&&<div className="pose-placeholder" role="status"><strong>카메라를 연결하고 있어요</strong><span>권한 안내가 나오면 카메라 사용을 허용해 주세요.</span><button className="btn" onClick={finish}>취소</button></div>}{countdown!==null&&<div className="pose-countdown"><strong>{countdown}</strong><span>몸 전체가 보이게 준비해 주세요</span><button className="btn" onClick={cancelPreparation}>취소</button></div>}</div>
  {status==='running'&&criterion&&<div className="pose-observation-live" data-paused={paused} role="status"><strong>{observationPhase==='capturing'?'동작을 천천히 보여 주세요':observationPhase==='analyzing'?'피드백을 만들고 있어요':paused?'사진 관찰이 멈췄어요':observationPhase==='retrying'?'분석 연결을 다시 확인해요':'움직임을 관찰하고 있어요'}</strong><p>{observationPhase==='capturing'?'몸 전체와 기구가 보이게 동작을 이어가 주세요.':observationPhase==='analyzing'?'촬영을 마쳤어요. 잠시 편하게 쉬어도 돼요.':message}</p></div>}
  {status==='ready'&&<PoseConsentPanel mode={criterion?'observation':'timer'}
   recordConsent={recordConsent} onRecordConsentChange={setRecordConsent} onStart={begin} onCancel={finish}

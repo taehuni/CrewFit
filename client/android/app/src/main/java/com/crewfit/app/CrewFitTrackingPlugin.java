@@ -101,7 +101,7 @@ public final class CrewFitTrackingPlugin extends Plugin {
                 }
                 if ("stop".equals(operation)) {
                     cancelPendingStart();
-                    try { store.finish("측정을 종료했어요. 기록을 저장해 주세요."); }
+                    try { store.finish(store.waiting() ? "위치 확인을 취소했어요." : "측정을 종료했어요. 기록을 저장해 주세요."); }
                     finally { getContext().stopService(new Intent(getContext(), TrackingService.class)); }
                 } else if ("clear".equals(operation)) store.clear(owner, call.getString("sessionId"));
                 call.resolve(withNotificationState(store.snapshot(owner, "snapshot".equals(operation) && Boolean.TRUE.equals(call.getBoolean("summaryOnly", false)))));

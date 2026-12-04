@@ -4,10 +4,19 @@ package com.crewfit.app;
 final class TrackingMath {
     static final long MAX_MS = 21600000;
     static final int MAX_POINTS = 10000;
+    /** Location timestamps use a monotonic clock; the device wall clock may be wrong or change. */
+    static long fixTime(long wallAnchor, long elapsedAnchor, long elapsedNow, long fixElapsed, boolean first) {
+        long age = elapsedNow - fixElapsed;
+        if (fixElapsed < 0 || age < -2000 || age > (first ? 5000 : 20000)) return -1;
+        return wallAnchor + fixElapsed - elapsedAnchor;
+    }
     static boolean sport(String sport) { return "walking".equals(sport) || "running".equals(sport) || "cycling".equals(sport); }
+    static boolean validFix(double lat, double lng, long time, double accuracy, long now) {
+        return Double.isFinite(lat) && Double.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && time > 0
+            && Double.isFinite(accuracy) && accuracy >= 0 && accuracy <= 50 && now - time <= 20000 && time <= now + 2000;
+    }
     static double acceptedDistance(double lat, double lng, long time, double accuracy, double[] previous, String sport, long now) {
-        if (!sport(sport) || !Double.isFinite(lat) || !Double.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || time <= 0
-                || !Double.isFinite(accuracy) || accuracy < 0 || accuracy > 50 || now - time > 20000 || time > now + 2000) return -1;
+        if (!sport(sport) || !validFix(lat, lng, time, accuracy, now)) return -1;
         if (previous == null) return 0;
         double dt = time - previous[2];
         if (dt <= 0) return -1;

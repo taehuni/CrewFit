@@ -1,5 +1,6 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import {lockBodyScroll} from './bodyScrollLock.js';
 import './ai-data-notice.css';
 
 export default function AiDataNotice({mode='conversation'}){
@@ -9,12 +10,11 @@ export default function AiDataNotice({mode='conversation'}){
  useEffect(()=>{
   const modal=dialog.current;
   if(!open||!modal)return;
-  const overflow=document.body.style.overflow;
-  document.body.style.overflow='hidden';
+  const releaseScroll=lockBodyScroll(document.body);
   if(!modal.open)modal.showModal();
   const handleBack=event=>{event.preventDefault();modal.close();};
   window.addEventListener('crewfit:surface-back',handleBack);
-  return()=>{window.removeEventListener('crewfit:surface-back',handleBack);if(modal.open)modal.close();document.body.style.overflow=overflow;trigger.current?.focus({preventScroll:true});};
+  return()=>{window.removeEventListener('crewfit:surface-back',handleBack);if(modal.open)modal.close();releaseScroll();trigger.current?.focus({preventScroll:true});};
  },[open]);
  return <section className="ai-data-notice" aria-label="AI 정보 사용 안내">
   <button ref={trigger} type="button" className="ai-data-trigger" aria-haspopup="dialog" onClick={()=>setOpen(true)}><span aria-hidden="true">ⓘ</span><span>{title}</span><span className="ai-data-provider">OpenAI</span></button>

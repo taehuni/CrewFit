@@ -15,7 +15,10 @@
 .post-author-meta { color:var(--ink-2); font-size:.75rem; margin-top:5px; line-height:1.5; }
 .post-kind,.post-author-label { display:inline-block; padding:5px 9px; border-radius:6px; background:#f3f4f6; color:#505966; font-size:.75rem; font-weight:600; }
 .post-card-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:20px; padding-top:16px; border-top:1px solid var(--line); font-size:.8125rem; font-weight:600; }
-.post-card-footer a { padding:6px 0; }
+.post-card-footer a,.post-card-footer .reaction-button { display:inline-flex; align-items:center; min-height:44px; box-sizing:border-box; padding:6px 0; font-size:.875rem; }
+.post-card-footer .post-reaction-buttons { flex-wrap:wrap; }
+.feed-post .feed-reaction-retry { min-height:44px; font-size:.875rem; }
+.feed-reaction-retry:disabled { cursor:default; opacity:.6; }
 .feed-post .post-image { border-radius:10px; }
 .feed-preview { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; margin-top:16px; line-height:1.7; }
 .post-content { white-space:pre-wrap; line-height:1.8; margin-top:24px; }

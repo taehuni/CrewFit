@@ -65,3 +65,16 @@
 .google-login-error{font-size:14px;color:#9c341d;line-height:1.6;margin-top:12px}
 .auth-divider{display:flex;align-items:center;gap:14px;margin:24px 0;color:#687078;font-size:12px}
 .auth-divider:before,.auth-divider:after{content:'';height:1px;background:#dfe3e7;flex:1}
+
+/* Installed apps start with authentication, including on tablets and landscape. */
+.auth-native { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.auth-native .auth-story {
+  display: flex; justify-content: center; min-height: 0;
+  padding: clamp(24px, 7dvh, 60px) 24px 16px;
+  background: none; color: var(--ink); isolation: auto;
+}
+.auth-native .auth-story::after { display: none; }
+.auth-native .auth-brand .wordmark { font-size: 2rem; }
+.auth-native .auth-pane { display: block; padding: 20px 24px calc(32px + env(safe-area-inset-bottom)); }
+.auth-native .auth-heading h1 { font-size: 1.5rem; }
+.auth-native .auth-heading { margin-bottom: 24px; }

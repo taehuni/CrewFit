@@ -1,4 +1,6 @@
 import { lazy } from 'react';
+import { Capacitor } from '@capacitor/core';
+import StartupScreen from './shared/StartupScreen.jsx';
 const PosePage = lazy(() => import('./features/pose/PosePage.jsx'));
 const ProfileEditor = lazy(() => import('./features/profile/ProfileEditor.jsx'));
 
@@ -57,11 +59,11 @@ function AppRoutes() {
   return (
           <AuthLinkEntry>
           <LeaveGuardProvider>
-          <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
+          <Suspense fallback={<StartupScreen />}>
           <NavigationExperience />
           <Routes>
-            {/* 공개: 소개 화면(회원은 /home으로) */}
-            <Route path="/" element={<LandingPage />} />
+            {/* 앱은 로그인으로 진입하며 GuestOnly가 기존 세션을 홈으로 보낸다. */}
+            <Route path="/" element={Capacitor.isNativePlatform() ? <Navigate to="/login" replace /> : <LandingPage />} />
             <Route path="/about" element={<LandingPage preview />} />
             <Route element={<GuestOnly />}>
               <Route path="/login" element={<LoginPage />} />
