@@ -6,7 +6,7 @@ const set=(rows,index,x,y)=>{rows[index]={x,y,visibility:.95};};
 function front(){const r=blank();for(const [index,x,y] of [[11,.375,.2],[12,.625,.2],[23,.4,.4],[24,.6,.4],[25,.4,.6],[26,.6,.6],[27,.4,.8],[28,.6,.8]])set(r,index,x,y);return r;}
 function lunge(){const r=front();for(const [index,x,y] of [[11,.4,.2],[12,.41,.2],[23,.4,.4],[25,.4,.6],[27,.4,.8],[28,.1,.8],[29,.38,.82],[31,.45,.82]])set(r,index,x,y);return r;}
 function pushup(){const r=blank();for(const [index,x,y] of [[11,.25,.4],[13,.25,.55],[15,.25,.7],[23,.5,.4],[27,.8,.4]])set(r,index,x,y);return r;}
-function session(exercise,view){const engine=createExerciseFeedback(exercise,view);let time=0;return {engine,send(rows,delta=33){time+=delta;const pose=analyzeExercise(rows,1000,1000,exercise,view);return engine.update(pose,rows,1000,1000,time);},repeat(rows,count=12){let result;for(let i=0;i<count;i++)result=this.send(rows);return result;}};}
+function session(exercise,view){const engine=createExerciseFeedback(exercise,view);let time=0;return {engine,send(rows,delta=120){time+=delta;const pose=analyzeExercise(rows,1000,1000,exercise,view);return engine.update(pose,rows,1000,1000,time);},repeat(rows,count=12,delta=120){let result;for(let i=0;i<count;i++)result=this.send(rows,delta);return result;}};}
 const state=(result,key)=>result.items.find(row=>row.key===key).state;
 
 test('all configured modes have supported guards and front squat never emits a rep angle',()=>{
@@ -90,4 +90,58 @@ test('pushup establishes a straight-body baseline then observes sustained hip de
 });
 test('missing incoming pose resets even if stale landmarks remain supplied',()=>{
  const s=session('pushup','side');s.repeat(pushup());assert.equal(s.engine.update({valid:false},pushup(),1000,1000,500).ready,false);
+});
+
+test('all shared observation modes enforce elapsed evidence and reject brief high-rate jitter',()=>{
+ const knee=front();knee[25].x+=.035;
+ const foot=lunge();set(foot,23,.25,.6);set(foot,25,.4,.65);set(foot,27,.4,.85);foot[29].y-=.035;
+ const sag=pushup();sag[23].y=.5;
+ for(const [exercise,view,base,changed,key] of [['squat','front',front(),knee,'leftKnee'],['lunge','left',lunge(),foot,'heel'],['pushup','side',pushup(),sag,'bodyLine']]){
+  const s=session(exercise,view);s.repeat(base);
+  assert.equal(state(s.repeat(changed,14,33),key),'unknown');s.send(base,33);
+  assert.equal(state(s.repeat(changed,14,33),key),'unknown');
+  // There have now been 14 samples across 429 ms, then 50 ms and 1 ms.
+  assert.equal(state(s.send(changed,50),key),'unknown');assert.equal(state(s.send(changed,1),key),'observe');
+  const sparse=session(exercise,view);sparse.repeat(base);assert.equal(state(sparse.repeat(changed,4,160),key),'unknown');assert.equal(state(sparse.send(changed,160),key),'observe');
+ }
+});
+
+test('pushup correction direction is consistent for both anatomical sides and mirrored cameras',()=>{
+ for(const side of ['left','right'])for(const mirrored of [false,true])for(const [hipY,direction,text] of [[.5,'lower','아래로 내려가'],[.3,'higher','위로 올라가']]){
+  const convert=rows=>{
+   const result=blank();for(const left of [11,13,15,23,27]){const p=rows[left];result[side==='right'?left+1:left]={...p,x:mirrored?1-p.x:p.x};}return result;
+  };
+  const s=session('pushup','side');s.repeat(convert(pushup()));const hip=pushup();hip[23].y=hipY;
+  const waiting=s.repeat(convert(hip),4).items[0];assert.equal(waiting.state,'unknown');assert.equal(waiting.direction,direction);
+  const observed=s.send(convert(hip)).items[0];assert.equal(observed.state,'observe');assert.equal(observed.direction,direction);assert.ok(observed.message.includes(text));assert.match(observed.message,/몸통 선을 유지/);assert.doesNotMatch(observed.message,/반복돼요/);
+  assert.equal(s.repeat(convert(pushup()),5).items[0].direction,null);
+ }
+});
+
+test('pushup opposite directions never combine their evidence',()=>{
+ const s=session('pushup','side');s.repeat(pushup());const low=pushup(),high=pushup();low[23].y=.5;high[23].y=.3;
+ assert.equal(state(s.repeat(low,4),'bodyLine'),'unknown');const firstHigh=s.send(high).items[0];assert.equal(firstHigh.state,'unknown');assert.equal(firstHigh.direction,'higher');
+ assert.equal(state(s.repeat(high,3),'bodyLine'),'unknown');assert.equal(state(s.send(high),'bodyLine'),'observe');
+ const firstLow=s.send(low).items[0];assert.equal(firstLow.state,'unknown');assert.equal(firstLow.direction,'lower');
+ assert.equal(state(s.repeat(low,3),'bodyLine'),'unknown');assert.equal(state(s.send(low),'bodyLine'),'observe');
+});
+
+test('pushup rejects clearly non-side shoulders and resets evidence, but permits a hidden far shoulder',()=>{
+ const nonSide=pushup();set(nonSide,12,.75,.4);
+ assert.equal(analyzeExercise(nonSide,1000,1000,'pushup','side').valid,false);
+ const hidden=nonSide.map(p=>({...p}));hidden[12].visibility=.69;
+ assert.equal(analyzeExercise(hidden,1000,1000,'pushup','side').valid,true);
+ const s=session('pushup','side');s.repeat(pushup());const low=pushup();low[23].y=.5;assert.equal(state(s.repeat(low,5),'bodyLine'),'observe');
+ assert.equal(s.send(nonSide).ready,false);assert.equal(s.send(low).ready,false);
+ assert.equal(s.repeat(hidden,12).ready,true);assert.equal(state(s.repeat(low,4),'bodyLine'),'unknown');
+ assert.equal(state(s.send(low),'bodyLine'),'observe');
+});
+
+test('lunge calibration tolerates small motion but restarts for moving torso or feet',()=>{
+ const lean=(degrees,heelRise=0)=>{const rows=lunge(),r=degrees*Math.PI/180;set(rows,11,.4+.2*Math.sin(r),.4-.2*Math.cos(r));set(rows,12,.41+.2*Math.sin(r),.4-.2*Math.cos(r));rows[29].y-=heelRise;return rows;};
+ const small=session('lunge','left');let r;for(let i=0;i<12;i++)r=small.send(lean(i%2?5:0,i%2?.003:0));assert.equal(r.ready,true);
+ const shifted=session('lunge','left');shifted.repeat(lean(0),6);assert.equal(shifted.repeat(lean(70),6).ready,false);assert.equal(shifted.repeat(lean(0),11).ready,false);assert.equal(shifted.send(lean(0)).ready,true);
+ for(const make of [i=>lean(i%2?70:0),i=>lean(0,i%2?.035:0)]){
+  const moving=session('lunge','left');for(let i=0;i<36;i++)assert.equal(moving.send(make(i)).ready,false);assert.equal(moving.repeat(lunge(),12).ready,true);
+ }
 });

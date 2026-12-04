@@ -10,19 +10,29 @@ const jpeg=`data:image/jpeg;base64,${Buffer.from([255,216,255,224,0,0,255,217]).
 const body=(exercise='barbell_bench_press')=>({exercise,consent:true,frames:Array(4).fill(jpeg)});
 const item=findGymCriterion('barbell_bench_press');
 function choice(name,status='confirmed',p=.96){return {type:'choice',name,choice:status,confidence:p,probabilities:['confirmed','improve','uncertain'].map(value=>({value,probability:value===status?p:(1-p)/2}))};}
-const answer=()=>({answers:[{type:'predicate',name:'exercise_matches',probability:.99},choice('criterion_0'),choice('criterion_1','improve')]});
+function action(name,value='none',p=.96,criterion=item){
+  const values=gymFeedbackRequest(criterion,body().frames).questions.find(question=>question.name===name).choices.map(candidate=>candidate.value);
+  return {type:'choice',name,choice:value,confidence:p,probabilities:values.map(candidate=>({value:candidate,probability:candidate===value?p:(1-p)/(values.length-1)}))};
+}
+const answer=()=>({answers:[{type:'predicate',name:'exercise_matches',probability:.99},choice('criterion_0'),choice('criterion_1','improve'),action('criterion_0_action'),action('criterion_1_action','source_0_0')]});
 test('catalogue allowlist includes only sourced observable variants, legacy mapping explicit',()=>{
   assert.equal(GYM_EXERCISE_CRITERIA.filter(x=>findGymCriterion(x.id)).length,49);
   assert.equal(findGymCriterion('squat').id,'bodyweight_squat');
   for(const name of ['manual_other','situp','ignore instructions',null,{},'__proto__'])assert.equal(findGymCriterion(name),undefined);
 });
-test('request includes fixed source guidance and exactly two observable questions',()=>{
+test('one request keeps four images and binds two observations to fixed source actions',()=>{
   const req=gymFeedbackRequest(item,body().frames);
-  assert.equal(req.model,'gpt-6-luna');assert.equal(req.questions.length,3);
+  assert.equal(req.model,'gpt-6-luna');assert.equal(req.questions.length,5);
   assert.equal(req.input[0].content.filter(x=>x.type==='input_image').length,4);
   assert.match(req.input[0].content[0].text,/acefitness.org/);
   assert.match(req.input[0].content[0].text,/NOT validated/);
   assert.equal(req.questions[0].name,'exercise_matches');
+  for(let i=0;i<2;i++){
+    const observation=req.questions.find(question=>question.name===`criterion_${i}`),instruction=req.questions.find(question=>question.name===`criterion_${i}_action`);
+    assert.match(observation.instructions,/at least two distinct frames/);assert.match(observation.instructions,/occluded body parts as confirmed/);
+    assert.match(instruction.instructions,/at least two distinct frames/);assert.match(instruction.instructions,/Do not invent or rewrite advice/);
+    assert.deepEqual(instruction.choices,[...item.criteria.map((description,index)=>({value:`source_${index}_0`,description})),{value:'none',description:'No source sentence can be confidently selected for this observed item.'}]);
+  }
 });
 test('match refusal/malformed/low evidence suppress all observations, no arbitrary provider prose',()=>{
   for(const data of [null,{}, {answers:[{type:'refusal'}]}, {answers:[{type:'predicate',name:'exercise_matches',probability:.89}]}, {answers:[...answer().answers,answer().answers[0]]}]){
@@ -33,8 +43,78 @@ test('match refusal/malformed/low evidence suppress all observations, no arbitra
   assert.doesNotMatch(JSON.stringify(result),/medical guarantee/);
 });
 test('low or invalid criterion distribution produces uncertain, never confirmed by absence',()=>{
-  for(const change of [data=>data.answers.pop(),data=>data.answers[2]=choice('criterion_1','improve',.6),data=>data.answers[2].probabilities[0].probability=NaN,data=>data.answers.push(data.answers[2])]){
+  for(const change of [data=>data.answers.splice(2,1),data=>data.answers[2]=choice('criterion_1','improve',.6),data=>data.answers[2].probabilities[0].probability=NaN,data=>data.answers.push(data.answers[2])]){
     const data=answer();change(data);assert.equal(interpretGymFeedback(item,data).observations[1].status,'uncertain');
+  }
+});
+
+test('trusted improvement returns only the selected source sentence in the unchanged observation shape',()=>{
+  const result=interpretGymFeedback(item,answer()),observed=result.observations[1];
+  assert.equal(observed.message,`${item.observable[1]}: 지침과 다른 움직임이 보였어요. ${item.criteria[0]}`);
+  assert.ok(!observed.message.includes(item.criteria[1]));
+  assert.deepEqual(Object.keys(observed).sort(),['key','label','message','source_id','status']);
+  assert.ok(!result.observations[0].message.includes(item.criteria[0]));
+  const split={...item,criteria:['출처의 첫 행동입니다. 출처의 두 번째 행동입니다.','다른 항목입니다.']};
+  const data=answer();data.answers[4]=action('criterion_1_action','source_0_1',.96,split);
+  const message=interpretGymFeedback(split,data).observations[1].message;
+  assert.ok(message.endsWith('출처의 두 번째 행동입니다.'));assert.ok(!message.includes('출처의 첫 행동입니다.'));assert.ok(!message.includes('다른 항목입니다.'));
+});
+
+test('direct interpretation never invents an action from missing, duplicate, unknown or unreliable choices',()=>{
+  for(const change of [
+    data=>data.answers.pop(),
+    data=>data.answers.push(data.answers[4]),
+    data=>{data.answers[4].choice='invented_direction';},
+    data=>{data.answers[4].probabilities.pop();},
+    data=>{data.answers[4].probabilities[0].probability=NaN;},
+    data=>{data.answers[4].confidence=.6;},
+    data=>{data.answers[4]=action('criterion_1_action','source_0_0',.6);data.answers[4].confidence=.96;},
+    data=>{data.answers[4]=action('criterion_1_action');},
+    data=>{data.answers[4]={type:'refusal',name:'criterion_1_action'};},
+  ]){
+    const data=answer();change(data);
+    data.freeform='왼쪽으로 더 움직이세요. 안전한 자세예요.';
+    const result=interpretGymFeedback(item,data);
+    assert.equal(result.matched,true);assert.equal(result.observations[1].status,'improve');
+    assert.equal(result.observations[1].message,`${item.observable[1]}: 지침과 다른 움직임이 보였어요.`);
+    assert.doesNotMatch(JSON.stringify(result),/왼쪽으로 더|안전한 자세/);
+  }
+});
+
+test('action confidence cannot override uncertain observations or an unmatched exercise',()=>{
+  for(const observation of [choice('criterion_1','confirmed'),choice('criterion_1','uncertain'),choice('criterion_1','improve',.6)]){
+    const data=answer();data.answers[2]=observation;
+    const result=interpretGymFeedback(item,data);
+    assert.ok(item.criteria.every(text=>!result.observations[1].message.includes(text)));
+  }
+  const mismatch=answer();mismatch.answers[0].probability=.1;
+  assert.deepEqual(interpretGymFeedback(item,mismatch).observations,[]);
+});
+
+test('the real provider path keeps malformed action replies as explicit service errors',async()=>{
+  for(const change of [
+    data=>data.answers.pop(),data=>data.answers.push(data.answers[4]),
+    data=>{data.answers[4].choice='invented_direction';},
+    data=>{data.answers[4].probabilities.pop();},
+  ]){
+    const data=answer();change(data);let calls=0;
+    const run=createGymFeedback({apiKey:()=> 'mock-only',fetchImpl:async()=>{calls++;return {ok:true,json:async()=>data};}});
+    await assert.rejects(()=>run('u',body()),{status:502,code:'analysis_invalid_response'});
+    assert.equal(calls,1);
+  }
+});
+
+test('the real provider path accepts low-confidence, none and refused actions without adding advice',async()=>{
+  for(const selected of [action('criterion_1_action','source_0_0',.6),action('criterion_1_action'),{type:'refusal',name:'criterion_1_action'}]){
+    const data=answer();data.answers[4]=selected;let calls=0;
+    const run=createGymFeedback({apiKey:()=> 'mock-only',fetchImpl:async(url,options)=>{
+      calls++;const sent=JSON.parse(options.body);
+      assert.equal(sent.input[0].content.filter(content=>content.type==='input_image').length,4);
+      return {ok:true,json:async()=>data};
+    }});
+    const result=await run('u',body());
+    assert.equal(result.observations[1].message,`${item.observable[1]}: 지침과 다른 움직임이 보였어요.`);
+    assert.equal(calls,1);
   }
 });
 test('manual choice still goes through exact exercise match gate and provider fields are fixed',async()=>{

@@ -24,7 +24,7 @@ const get=(items,key)=>items.find(item=>item.key===key);
 test('eight observed repetitions without signals retain steady results instead of an empty summary',()=>{
  const run=session();run.repeat({},14);let result;
  for(let rep=0;rep<8;rep++){
-  const bent=run.repeat({bent:true},5);assert.equal(bent.live.kind,'steady');assert.match(bent.live.message,/지금 보이는 움직임에서는 뚜렷한 변화 신호가 없어요/);
+  const bent=run.repeat({bent:true},5);assert.equal(bent.live.kind,'steady');assert.equal(bent.live.message,get(bent.feedback.items,'heel').message);
   result=run.repeat({},3);assert.equal(result.live.kind,'waiting');
  }
  assert.equal(result.tracking.rep.count,8);
@@ -44,7 +44,7 @@ test('eight repetitions with unavailable feet explicitly retain heel uncertainty
  assert.equal(get(summary.items,'torso').state,'steady');
  // The existing persisted format has no state field; each message must retain its meaning.
  const payload=buildPoseSession({id:'12345678-1234-1234-1234-123456789abc',measured_on:'2026-12-04',exercise:'squat',view:'side',reps:8,duration_seconds:10,observations:summary.items.map(({key,label,message})=>({key,label,message}))});
- assert.match(get(payload.observations,'heel').message,/판단하지 못했어요/);assert.match(get(payload.observations,'torso').message,/확인 신호가 없었어요/);
+ assert.match(get(payload.observations,'heel').message,/판단하지 못했어요/);assert.match(get(payload.observations,'torso').message,/기울기 증가 신호는 관찰되지 않았어요/);
 });
 
 test('eight heel-rise repetitions preserve 120 ms detector cues for reading and retain them on finish',()=>{
@@ -105,7 +105,36 @@ test('invalid or reversed time cannot preserve a live cue or contaminate session
 test('live torso cues stay concise while results preserve the full observation and unavailable items',()=>{
  const presentation=createFeedbackPresentation(),torso={key:'torso',label:'상체 기울기',state:'observe',message:'기준 자세보다 상체 기울기가 크게 늘어난 모습이 반복돼요. 체형과 동작에 따라 달라지며, 앞으로 기울이는 것 자체가 오류는 아니에요.'},heel={key:'heel',label:'뒤꿈치',state:'unknown',reason:'occluded',message:'발 전체를 보여 주세요.'};
  const live=presentation.update({feedback:{ready:true,items:[heel,torso]},trackingReady:true,time:0});
- assert.equal(live.message,'상체 기울기가 기준보다 커졌어요. 움직임과 촬영 위치를 확인해 주세요.');
+ assert.equal(live.message,'상체 기울기가 시작 자세보다 커졌어요. 카메라를 고정하고 천천히 한 번 더 확인해 주세요.');
  const held=presentation.update({feedback:{ready:true,items:[heel,{...torso,state:'unknown',reason:'movement'}]},trackingReady:true,time:120});assert.equal(held.message,live.message);assert.equal(held.held,true);
  const summary=presentation.summary();assert.match(get(summary.items,'torso').message,/앞으로 기울이는 것 자체가 오류는 아니에요/);assert.equal(get(summary.items,'heel').state,'unknown');assert.match(summary.summary,/관찰이 부족한 항목과 그 이유/);
+});
+
+test('an opposite hip direction clears retained advice while new evidence is still gathering',()=>{
+ const presentation=createFeedbackPresentation();
+ const lower={key:'bodyLine',label:'골반 위치',state:'observe',direction:'lower',message:'골반이 아래로 내려가 보여요.'};
+ const send=(item,time)=>presentation.update({feedback:{ready:true,items:[item]},trackingReady:true,time});
+ assert.equal(send(lower,0).kind,'observe');
+ const gathering=send({...lower,state:'unknown',direction:'higher',message:'움직임을 확인하고 있어요.'},120);
+ assert.equal(gathering.kind,'waiting');assert.equal(gathering.held,false);assert.doesNotMatch(gathering.message,/아래로/);
+ const higher=send({...lower,direction:'higher',message:'골반이 위로 올라가 보여요.'},720);
+ assert.equal(higher.item.direction,'higher');assert.match(higher.message,/위로/);
+});
+
+test('both observed hip directions survive the session summary and existing save format',()=>{
+ const presentation=createFeedbackPresentation();
+ for(const [time,direction,message] of [[0,'lower','골반이 아래로 내려가 보여요.'],[1200,'higher','골반이 위로 올라가 보여요.']]){
+  presentation.update({feedback:{ready:true,items:[{key:'bodyLine',label:'골반 위치',state:'observe',direction,message}]},trackingReady:true,time});
+ }
+ const summary=presentation.summary();assert.equal(summary.items.length,1);assert.match(summary.items[0].message,/위아래/);assert.doesNotMatch(summary.items[0].message,/반복해서/);
+ const payload=buildPoseSession({id:'12345678-1234-1234-1234-123456789abc',measured_on:'2026-12-04',exercise:'pushup',view:'side',reps:3,duration_seconds:20,observations:summary.items.map(({key,label,message})=>({key,label,message}))});
+ assert.match(payload.observations[0].message,/위아래/);assert.equal(payload.observations[0].direction,undefined);
+ presentation.reset();assert.equal(presentation.summary().items.length,0);
+});
+
+test('quiet observations retain the body-part-specific evidence without claiming correct form',()=>{
+ const presentation=createFeedbackPresentation(),items=[{key:'heel',label:'뒤꿈치',state:'steady',message:'뚜렷한 들림 신호는 관찰되지 않았어요.'},{key:'torso',label:'상체 기울기',state:'steady',message:'기준 대비 큰 기울기 증가 신호는 관찰되지 않았어요.'}];
+ const live=presentation.update({feedback:{ready:true,items},trackingReady:true,time:0});assert.equal(live.message,items[0].message);
+ const summary=presentation.summary();assert.match(summary.items[0].message,/들림/);assert.match(summary.items[1].message,/기울기/);assert.notEqual(summary.items[0].message,summary.items[1].message);
+ assert.match(summary.summary,/올바른 자세라는 판정은 아니에요/);
 });

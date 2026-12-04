@@ -9,7 +9,7 @@ function frame({angle=170,heelRise=0,lean=0,side='left',footVisibility=.95,front
  const radians=lean*Math.PI/180;
  return {pose:{valid:true,angle,side,points:{hip:{x:500,y:500},shoulder:{x:500+200*Math.sin(radians),y:500-200*Math.cos(radians)}}},landmarks};
 }
-function session(){const engine=createFormFeedback();let time=0;return {engine,send(options={},delta=33){time+=delta;const f=frame(options);return engine.update(f.pose,f.landmarks,1000,1000,time);},repeat(options={},count=12){let result;for(let i=0;i<count;i++)result=this.send(options);return result;},lost(){time+=33;return engine.update({valid:false},[],1000,1000,time);}};}
+function session(){const engine=createFormFeedback();let time=0;return {engine,send(options={},delta=120){time+=delta;const f=frame(options);return engine.update(f.pose,f.landmarks,1000,1000,time);},repeat(options={},count=12,delta=120){let result;for(let i=0;i<count;i++)result=this.send(options,delta);return result;},lost(){time+=120;return engine.update({valid:false},[],1000,1000,time);}};}
 const state=(result,key)=>result.items.find(i=>i.key===key).state;
 test('calibrates the torso after 12 consecutive standing frames independently of foot visibility',()=>{
  const s=session();assert.equal(s.repeat({},11).ready,false);assert.equal(s.send().ready,true);
@@ -80,4 +80,41 @@ test('unknown reasons distinguish normal waiting from unavailable feet without c
  const hidden=s.send({footVisibility:.2});assert.equal(hidden.ready,true);assert.equal(hidden.items.find(i=>i.key==='heel').reason,'occluded');
  assert.equal(s.lost().items.find(i=>i.key==='heel').reason,'tracking');
  const missing=session();missing.repeat({footVisibility:.2});assert.equal(missing.send().items.find(i=>i.key==='heel').reason,'heel-baseline');
+});
+
+test('heel and torso cues require 480 ms even when five frames arrive sooner',()=>{
+ const s=session();s.repeat();const changed={angle:100,heelRise:.04,lean:70};
+ for(let n=0;n<15;n++){const r=s.send(changed,33);assert.equal(state(r,'heel'),'unknown');assert.equal(state(r,'torso'),'unknown');}
+ const before=s.send(changed,17);assert.equal(state(before,'heel'),'unknown');assert.equal(state(before,'torso'),'unknown');
+ const boundary=s.send(changed,1);assert.equal(state(boundary,'heel'),'observe');assert.equal(state(boundary,'torso'),'observe');
+ assert.doesNotMatch(boundary.items.map(item=>item.message).join(' '),/반복돼요/);
+ assert.match(boundary.items.find(item=>item.key==='torso').message,/같은 촬영 위치에서 한 번 더/);
+});
+
+test('a short high-rate cue followed by neutral movement cannot carry over into another cue',()=>{
+ for(const delta of [33,120]){
+  const s=session();s.repeat();const high={angle:100,heelRise:.04,lean:70};
+  const frames=delta===33?14:4;
+  assert.equal(state(s.repeat(high,frames,delta),'heel'),'unknown');
+  s.send({angle:100},delta);
+  assert.equal(state(s.repeat(high,frames,delta),'heel'),'unknown');
+ }
+});
+
+test('side squat calibration accepts small motion, rejects a moving torso, and recovers after a stable window',()=>{
+ const small=session();let r;
+ for(let i=0;i<12;i++)r=small.send({lean:i%2?5:0,heelRise:i%2?.005:0});
+ assert.equal(r.ready,true);
+ const shifted=session();shifted.repeat({lean:0},6);assert.equal(shifted.repeat({lean:70},6).ready,false);
+ assert.equal(shifted.repeat({lean:0},11).ready,false);assert.equal(shifted.send({lean:0}).ready,true);
+ assert.equal(state(shifted.repeat({angle:100,lean:70},5),'torso'),'observe');
+ const moving=session();for(let i=0;i<48;i++)assert.equal(moving.send({lean:i%2?70:0}).ready,false);
+});
+
+test('unstable feet leave only heel calibration pending and can establish a later stable baseline',()=>{
+ const s=session();let r;
+ for(let i=0;i<24;i++)r=s.send({heelRise:i%2?.04:0});
+ assert.equal(r.ready,true);assert.equal(state(r,'heel'),'unknown');assert.equal(r.items.find(item=>item.key==='heel').reason,'heel-baseline');
+ assert.equal(state(s.repeat({angle:100,heelRise:.04,lean:70},5),'torso'),'observe');
+ s.repeat({},12);assert.equal(state(s.repeat({angle:100,heelRise:.04},5),'heel'),'observe');
 });

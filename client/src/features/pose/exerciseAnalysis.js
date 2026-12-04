@@ -1,5 +1,6 @@
 import {analyzePose} from './poseAnalysis.js';
 import {createFormFeedback} from './poseFeedback.js';
+import {createSustainedSignal,appendStableBaseline,SIDE_BASELINE_SPREAD} from './poseEvidence.js';
 
 export const EXERCISES=[
  {id:'squat',label:'스쿼트',views:[{id:'side',label:'측면'},{id:'front',label:'정면'}],setup:'전신과 발을 화면에 담고 먼저 서 있는 자세를 유지해 주세요.',scope:'측면은 무릎 각도·뒤꿈치·상체, 정면은 화면상의 무릎 이동만 관찰해요. 정면에서는 횟수를 세지 않아요.',metricLabel:'무릎 각도'},
@@ -39,7 +40,7 @@ export function analyzeExercise(rows,w,h,exercise,view,preferredSide=null){
  for(const side of preferredSide==='right'?['right','left']:['left','right']){
   const p=sidePoints(rows,w,h,side,['shoulder','elbow','wrist','hip','ankle']);if(!p)continue;
   const a=angle(p.shoulder,p.elbow,p.wrist),body=angle(p.shoulder,p.hip,p.ankle);
-  if(a===null||body===null||Math.abs(p.shoulder.x-p.hip.x)<=Math.abs(p.shoulder.y-p.hip.y)||distance(p.shoulder,p.ankle)<1)continue;
+  if(a===null||body===null||!sideGate(rows,w,h,p)||Math.abs(p.shoulder.x-p.hip.x)<=Math.abs(p.shoulder.y-p.hip.y)||distance(p.shoulder,p.ankle)<1)continue;
   return {valid:true,angle:a,side,points:p,segments:[['shoulder','elbow'],['elbow','wrist'],['shoulder','hip'],['hip','ankle']],message:'측면에서 팔꿈치와 몸통 선을 관찰하고 있어요.'};
  }
  return bad('옆에서 손·어깨·골반·발목이 모두 보이도록 푸시업 시작 자세를 잡아 주세요.');
@@ -60,7 +61,7 @@ export function createExerciseFeedback(exercise,view){
  let baseline=null,samples=[],last=null,side=null,streaks={};
  const empty=summary=>({ready:false,items:labels.map(([key,label])=>unknown(key,label,'기준 자세를 확인한 뒤 관찰해요.')),summary});
  function reset(){baseline=null;samples=[];last=null;side=null;streaks={};return empty('시작 자세를 유지해 기준을 확인해 주세요.');}
- function observe(key,label,condition,message,quiet){const s=streaks[key]||{high:0,low:0};s.high=condition?s.high+1:0;s.low=condition?0:s.low+1;streaks[key]=s;return s.high>=5?status(key,label,'observe',message):s.low>=5?status(key,label,'steady',quiet):unknown(key,label,'몇 프레임 더 관찰하고 있어요.');}
+ function observe(key,label,condition,message,quiet,direction='observe'){const evidence=streaks[key]||(streaks[key]=createSustainedSignal()),confirmed=evidence.update(condition?direction:'steady',last);return confirmed?condition?status(key,label,'observe',message):status(key,label,'steady',quiet):unknown(key,label,'잠시 더 움직임을 관찰하고 있어요.');}
  return {reset,update(_pose,rows,w,h,time){
   const pose=analyzeExercise(rows,w,h,exercise,view,_pose?.side);
   if(mode==='invalid'||!_pose?.valid||!pose.valid||!Number.isFinite(time)||time<0){reset();return empty(pose.message||'전신이 보이도록 다시 준비해 주세요.');}
@@ -73,18 +74,23 @@ export function createExerciseFeedback(exercise,view){
    standing=angle(p.leftHip,p.leftKnee,p.leftAnkle)>=155&&angle(p.rightHip,p.rightKnee,p.rightAnkle)>=155&&p.leftHip.y<p.leftKnee.y&&p.rightHip.y<p.rightKnee.y;
    if(baseline&&(Math.abs(values.span/baseline.span-1)>.25||rotationDelta(values.rotation,baseline.rotation)>12)){reset();return empty('발 간격이나 촬영 방향이 바뀌었어요. 정면으로 서서 다시 기준을 확인해 주세요.');}
   }else if(mode==='pushup'){
-   values={offset:hipOffset(p)};standing=pose.angle>=155&&angle(p.shoulder,p.hip,p.ankle)>=160;
+   // Normalize the cross-product sign to screen up/down, including mirrored views.
+   values={offset:hipOffset(p)*Math.sign(p.ankle.x-p.shoulder.x)};standing=pose.angle>=155&&angle(p.shoulder,p.hip,p.ankle)>=160;
   }else{
    values={heel:(p.toe.y-p.heel.y)/distance(p.toe,p.heel),torso:Math.abs(Math.atan2(p.shoulder.x-p.hip.x,p.hip.y-p.shoulder.y)*180/Math.PI)};standing=pose.angle>=155;
   }
   if(!baseline){
-   if(standing)samples.push(values);else samples=[];
+   if(standing){if(mode==='lunge')samples=appendStableBaseline(samples,values,SIDE_BASELINE_SPREAD);else samples.push(values);}else samples=[];
    if(samples.length<12)return empty('시작 자세를 유지해 주세요. 기준 확인 '+samples.length+'/12');
    baseline=Object.fromEntries(Object.keys(values).map(key=>[key,key==='rotation'?Math.atan2(samples.reduce((sum,row)=>sum+Math.sin(row.rotation*Math.PI/180),0),samples.reduce((sum,row)=>sum+Math.cos(row.rotation*Math.PI/180),0))*180/Math.PI:samples.reduce((sum,row)=>sum+row[key],0)/samples.length]));samples=[];
   }
-  if(mode==='front')return {ready:true,items:[observe('leftKnee','왼쪽 무릎',values.left-baseline.left>.12,'왼쪽 무릎이 기준보다 안쪽으로 이동하는 모습이 반복돼요. 촬영 각도와 발 위치를 확인해 주세요.','뚜렷한 안쪽 이동 신호는 관찰되지 않았어요.'),observe('rightKnee','오른쪽 무릎',values.right-baseline.right>.12,'오른쪽 무릎이 기준보다 안쪽으로 이동하는 모습이 반복돼요. 촬영 각도와 발 위치를 확인해 주세요.','뚜렷한 안쪽 이동 신호는 관찰되지 않았어요.')],summary:'정면의 2D 이동만 관찰해요. 무릎의 실제 회전이나 안전성을 판단하지 않아요.'};
-  if(mode==='pushup')return {ready:true,items:[observe('bodyLine','골반 위치',Math.abs(values.offset-baseline.offset)>.08,'골반이 기준보다 어깨·발목 선에서 벗어나는 모습이 반복돼요. 몸통 위치와 촬영 각도를 확인해 주세요.','기준 대비 뚜렷한 골반 이탈 신호는 관찰되지 않았어요.')],summary:'팔꿈치 각도와 화면상의 몸통 변화만 관찰해요. 자세의 안전성을 판정하지 않아요.'};
+  if(mode==='front')return {ready:true,items:[observe('leftKnee','왼쪽 무릎',values.left-baseline.left>.12,'왼쪽 무릎이 기준보다 안쪽으로 이동하는 모습이 보여요. 촬영 각도와 발 위치를 확인해 주세요.','뚜렷한 안쪽 이동 신호는 관찰되지 않았어요.'),observe('rightKnee','오른쪽 무릎',values.right-baseline.right>.12,'오른쪽 무릎이 기준보다 안쪽으로 이동하는 모습이 보여요. 촬영 각도와 발 위치를 확인해 주세요.','뚜렷한 안쪽 이동 신호는 관찰되지 않았어요.')],summary:'정면의 2D 이동만 관찰해요. 무릎의 실제 회전이나 안전성을 판단하지 않아요.'};
+  if(mode==='pushup'){
+   const delta=values.offset-baseline.offset,changed=Math.abs(delta)>.08,direction=changed?(delta>0?'lower':'higher'):null;
+   const observed=observe('bodyLine','골반 위치',changed,`골반이 시작 자세보다 ${direction==='lower'?'아래로 내려가':'위로 올라가'} 보여요. 어깨부터 발목까지 몸통 선을 유지하며 움직여 보세요.`,'기준 대비 뚜렷한 골반 이탈 신호는 관찰되지 않았어요.',direction);
+   return {ready:true,items:[{...observed,direction}],summary:'팔꿈치 각도와 화면상의 몸통 변화만 관찰해요. 자세의 안전성을 판정하지 않아요.'};
+  }
   if(pose.angle>=145){streaks={};return {ready:true,items:labels.map(([key,label])=>unknown(key,label,'앞무릎을 굽히는 동안 변화를 관찰해요.')),summary:'앞다리 기준을 확인했어요. 편안한 범위에서 움직여 보세요.'};}
-  return {ready:true,items:[observe('heel','앞발 뒤꿈치',values.heel-baseline.heel>.18,'앞발 뒤꿈치가 들리는 모습이 반복돼요. 발바닥 접촉을 확인해 주세요.','뚜렷한 들림 신호는 관찰되지 않았어요.'),observe('torso','상체 기울기',values.torso-baseline.torso>45&&values.torso>55,'기준보다 상체 기울기가 크게 늘어난 모습이 반복돼요. 체형과 동작에 따라 달라지며, 앞기울임 자체가 오류는 아니에요.','기준 대비 큰 기울기 증가 신호는 관찰되지 않았어요.')],summary:'선택한 앞다리의 2D 움직임만 관찰해요. 체형이나 안전성을 판정하지 않아요.'};
+  return {ready:true,items:[observe('heel','앞발 뒤꿈치',values.heel-baseline.heel>.18,'앞발 뒤꿈치가 들리는 모습이 보여요. 발바닥 접촉을 확인해 주세요.','뚜렷한 들림 신호는 관찰되지 않았어요.'),observe('torso','상체 기울기',values.torso-baseline.torso>45&&values.torso>55,'기준보다 상체 기울기가 크게 늘어난 모습이 보여요. 체형과 동작에 따라 달라지며, 앞기울임 자체가 오류는 아니에요. 같은 촬영 위치에서 한 번 더 확인해 주세요.','기준 대비 큰 기울기 증가 신호는 관찰되지 않았어요.')],summary:'선택한 앞다리의 2D 움직임만 관찰해요. 체형이나 안전성을 판정하지 않아요.'};
  }};
 }
