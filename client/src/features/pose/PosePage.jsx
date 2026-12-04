@@ -8,6 +8,8 @@ import {useEffect,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router';
 import {createRepCounter} from './poseAnalysis.js';
 import {analyzeExercise,createExerciseFeedback} from './exerciseAnalysis.js';
+import {createFeedbackPresentation} from './poseFeedbackPresentation.js';
+import PoseObservationSummary from './PoseObservationSummary.jsx';
 import {EXERCISE_GUIDES,getExerciseGuide} from './exerciseGuides.js';
 import {useAuth} from '../auth/index.js';
 import {useInfiniteQuery,useQueryClient} from '@tanstack/react-query';
@@ -100,7 +102,7 @@ function PoseMeasurement({historyOnly=false}){
  }
  const guide=getExerciseGuide(exercise,view);
  function applySelection(next){trackedSide.current=null;selection.current=next;setExercise(next.exercise);setView(next.view);}
- const feedbackEngine=useRef(createExerciseFeedback('squat','side')),calibrationGate=useRef(createPoseCalibration({counter:counter.current})),observations=useRef(new Map());
+ const feedbackEngine=useRef(createExerciseFeedback('squat','side')),calibrationGate=useRef(createPoseCalibration({counter:counter.current})),feedbackPresentation=useRef(createFeedbackPresentation());
  const [feedback,setFeedback]=useState(null);
  const [status,setStatus]=useState('idle'),[stats,setStats]=useState(INITIAL),[error,setError]=useState(''),[facing,setFacing]=useState('user');
  useEffect(()=>{
@@ -130,8 +132,8 @@ function PoseMeasurement({historyOnly=false}){
   const m=measurement.current,wasMeasuring=measuring.current;
   const finishedRecorder=recorder.current;recorder.current=null;finishedRecorder?.stop();
   if(measuring.current){
-   const items=[...observations.current.values()];
-   setFeedback({ready:false,items,summary:items.length?'이번 측정 중 지속해서 감지된 항목이에요. 다음 동작에서 확인해 보세요.':'지속된 확인 신호는 없었어요. 올바른 자세라는 판정은 아니에요.'});
+   const summary=feedbackPresentation.current.summary(),{items}=summary;
+   setFeedback({ready:false,...summary});
    if(m?.validFrames>=12){try{setResult({owner:m.owner,payload:buildPoseSession({id:m.id,measured_on:m.day,exercise:m.exercise,view:m.view,reps:m.front?null:m.count,duration_seconds:Math.max(1,Math.min(86400,Math.round((Date.now()-m.started)/1000))),observations:items.map(({key,label,message})=>({key,label,message}))})});}catch{setResult(null);setError('측정 요약을 만들지 못했어요. 카메라는 종료됐으며, 다시 측정할 수 있어요.');}}
    else{setResult(null);setFeedback({ready:false,items:[],summary:'인식 시간이 부족해 저장할 결과를 만들지 못했어요. 몸 전체가 보이도록 카메라를 조정한 뒤 다시 측정해 주세요.'});}
   }
@@ -151,7 +153,7 @@ function PoseMeasurement({historyOnly=false}){
  function prepareCalibration(chosen,owner){
   const chosenGuide=getExerciseGuide(chosen.exercise,chosen.view);
   trackedSide.current=null;
-  counter.current.reset();feedbackEngine.current=createExerciseFeedback(chosen.exercise,chosen.view);observations.current.clear();setFeedback(null);setStats({...INITIAL,message:'기준 자세를 확인하고 있어요.'});
+  counter.current.reset();feedbackEngine.current=createExerciseFeedback(chosen.exercise,chosen.view);feedbackPresentation.current.reset();setFeedback(null);setStats({...INITIAL,message:'기준 자세를 확인하고 있어요.'});
   calibrationGate.current=createPoseCalibration({front:chosenGuide.front,counter:counter.current});
   calibration.current={chosen,owner,generation:generation.current};setCalibrating(true);setStatus('calibrating');
  }
@@ -181,7 +183,7 @@ function PoseMeasurement({historyOnly=false}){
   if(nextMode){mode.current=nextMode;setSelectionMode(nextMode);}
   trackedSide.current=null;
   clearRecording();measurement.current=null;setResult(null);setSaveState('idle');setSaveError('');
-  dispose();counter.current.reset();feedbackEngine.current=createExerciseFeedback(exercise,view);feedbackEngine.current.reset();observations.current.clear();setFeedback(null);setStats(INITIAL);setError('');
+  dispose();counter.current.reset();feedbackEngine.current=createExerciseFeedback(exercise,view);feedbackEngine.current.reset();feedbackPresentation.current.reset();setFeedback(null);setStats(INITIAL);setError('');
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){setError('이 주소에서는 카메라를 켤 수 없어요. CrewFit의 보안 연결(https) 주소로 다시 접속해 주세요.');return;}
   const id=generation.current,s={stream:null,model:null,frame:0,size:{width:exercise==='pushup'?640:480,height:exercise==='pushup'?480:640}};session.current=s;setStatus('loading');let cameraReady=false,modelTimeout=null;
   try{
@@ -220,11 +222,11 @@ function PoseMeasurement({historyOnly=false}){
        tracking=calibrationGate.current.update({pose,feedback:currentFeedback,time:now});
        setFeedback(currentFeedback);setCalibrating(!tracking.ready);
        if(preparing&&tracking.ready&&preparing.owner===currentOwner.current&&preparing.generation===generation.current&&!document.hidden)activateMeasurement(preparing.chosen,preparing.owner);
-       if(measuring.current&&tracking.ready)currentFeedback.items.filter(item=>item.state==='observe'&&!['depth','angle'].includes(item.key)).forEach(item=>observations.current.set(item.key,item));
       }
       const {rep}=tracking;
       if(measuring.current&&measurement.current){measurement.current.count=rep.count;if(tracking.ready)measurement.current.validFrames++;}
-      setStats({count:rep.count,angle:pose.valid&&Number.isFinite(pose.angle)?Math.round(pose.angle):null,message:(measuring.current||preparing)&&!tracking.ready?currentFeedback?.ready?'시작 자세를 조금 더 유지해 주세요. 준비가 끝나면 안내할게요.':currentFeedback?.summary:!pose.valid?pose.message:!measuring.current?'촬영 위치를 확인한 뒤 측정을 시작하세요.':preparing?'준비가 끝났어요. 이제 천천히 운동을 시작해 주세요.':currentFeedback?.items.find(item=>item.state==='observe'&&!['depth','angle'].includes(item.key))?.message|| (currentGuide.front?'양쪽 무릎의 움직임을 관찰하고 있어요.':rep.phase==='down'?'편안한 속도로 시작 자세로 돌아오세요.':'천천히 움직여 주세요. 무리해서 각도를 만들지 마세요.')});
+      const live=feedbackPresentation.current.update({feedback:currentFeedback,trackingReady:tracking.ready,time:now,fallback:!pose.valid?pose.message:currentGuide.front?'양쪽 무릎의 움직임을 관찰하고 있어요.':'천천히 움직여 주세요. 무리해서 각도를 만들지 마세요.'});
+      setStats({count:rep.count,angle:pose.valid&&Number.isFinite(pose.angle)?Math.round(pose.angle):null,message:live.message,feedbackLabel:live.label,feedbackKind:live.kind});
      }s.frame=requestAnimationFrame(tick);
     }catch{stop('분석이 중단됐어요. 카메라를 다시 켜 주세요.');setError('이 기기에서 자세 분석을 계속할 수 없어요. 다른 브라우저로 다시 시도해 주세요.');}
    }s.frame=requestAnimationFrame(tick);
@@ -244,7 +246,7 @@ function PoseMeasurement({historyOnly=false}){
   counter.current.update(null,performance.now());trackedSide.current=null;
   feedbackEngine.current=createExerciseFeedback(exercise,view);
   calibrationGate.current=createPoseCalibration({front:guide.front,counter:counter.current});
-  setFeedback(null);if(measuring.current)setCalibrating(true);
+  feedbackPresentation.current.resetLive();setFeedback(null);setStats(old=>({...old,message:'카메라를 바꾼 뒤 기준 자세를 다시 확인해 주세요.',feedbackLabel:'기준 자세 확인 중',feedbackKind:'tracking'}));if(measuring.current)setCalibrating(true);
   const current=()=>session.current===s&&generation.current===id;
   try{
    const changed=await switchPoseCamera({stream:s.stream,video:video.current,facing:next,...s.size,isCurrent:current});
@@ -255,11 +257,11 @@ function PoseMeasurement({historyOnly=false}){
   }catch(error){if(current()){stop();setError(error.code==='camera_switch_timeout'?'카메라 전환이 오래 걸려 종료했어요. 측정한 결과는 아래에서 확인해 주세요.':poseCameraError(error));}}
   finally{if(current()){s.switching=false;setSwitching(false);}}
  }
- const liveObservation=feedback?.ready?feedback.items.find(item=>item.state==='observe'&&!['depth','angle'].includes(item.key)):null;
+ const liveObservation=stats.feedbackKind==='observe';
  const guardDialog=useLeaveGuard(active||Boolean(clip)||Boolean(result&&saveState!=='saved'), active?'화면을 나가면 카메라가 꺼지고 이번 측정은 저장되지 않아요. 나갈까요?':'아직 보관하지 않은 측정 결과 또는 영상이 있어요. 저장하지 않고 나갈까요?');
  useEffect(()=>{if(!active)return;const lock=createPoseScreenLock(navigator.wakeLock);void lock.start();return()=>{void lock.stop();};},[active]);
  function changeMode(nextExercise,nextView){
-  if(measuring.current||preparation.current||calibration.current||status==='loading'||savingLock.current||(nextExercise===exercise&&nextView===view)||!canReplaceResult())return;clearRecording();measurement.current=null;cancelAi();setResult(null);setSaveState('idle');setSaveError('');applySelection({exercise:nextExercise,view:nextView});if(status!=='ready')setStatus('idle');setStats(INITIAL);setFeedback(null);setError('');observations.current.clear();counter.current.reset();
+  if(measuring.current||preparation.current||calibration.current||status==='loading'||savingLock.current||(nextExercise===exercise&&nextView===view)||!canReplaceResult())return;clearRecording();measurement.current=null;cancelAi();setResult(null);setSaveState('idle');setSaveError('');applySelection({exercise:nextExercise,view:nextView});if(status!=='ready')setStatus('idle');setStats(INITIAL);setFeedback(null);setError('');feedbackPresentation.current.reset();counter.current.reset();
  }
  const selectionPanel=selectionMode==='manual'?<section className="pose-selection" hidden={active} aria-label="직접 운동 선택">
    <div className="pose-section-label"><h2>촬영 설정</h2><Link to="/pose">운동 바꾸기</Link></div>
@@ -287,8 +289,8 @@ function PoseMeasurement({historyOnly=false}){
      {status==='loading'&&<button type="button" className="pose-stop-overlay" onClick={()=>stop('카메라 연결을 취소했어요. 다시 시작할 수 있어요.')}>카메라 연결 취소</button>}
      {status==='ready'&&!aiBusy&&countdown===null&&<><button className="pose-stop-overlay" onClick={()=>stop()}>카메라 끄기</button><button type="button" className="btn pose-camera-preview-switch" disabled={switching} onClick={flipCamera}>{switching?'전환 중…':'카메라 전환'}</button></>}
      {immersive&&<PoseCameraOverlay label={selectionMode==='ai'&&!['running','calibrating'].includes(status)?'동작 자동 인식':guide.label} detail={guide.viewLabel}
-      metric={status==='running'&&!guide.front?stats.count:undefined} feedback={calibrating?(preparationDelayed?'몸 전체와 발끝이 보이게 촬영 위치를 조정해 주세요.':guide.setup):stats.message} feedbackLabel={guide.front?'무릎 움직임 관찰':calibrating?'기준 자세 확인':liveObservation?'다음 동작에서 확인':undefined}
-      busy={switching} hidden={countdown!==null||aiBusy} onSwitch={flipCamera} onFinish={()=>stop()} notice={cameraNotice} recording={recordState==='recording'}>
+      metric={status==='running'&&!guide.front?stats.count:undefined} feedback={stats.message} feedbackLabel={stats.feedbackLabel||'기준 자세 확인 중'} feedbackKind={stats.feedbackKind}
+      busy={switching} hidden={countdown!==null||aiBusy} onSwitch={flipCamera} onFinish={status==='running'?()=>stop():undefined} notice={cameraNotice} recording={recordState==='recording'}>
       {status==='calibrating'&&<button type="button" className="btn" disabled={switching} onClick={cancelCountdown}>{preparationDelayed?'촬영 위치 다시 맞추기':'준비 취소'}</button>}
      </PoseCameraOverlay>}
      {countdown!==null&&<div className="pose-countdown" role="status" aria-live="assertive" aria-atomic="true"><span>{selectionMode==='ai'?'동작 인식 준비':'측정 준비'}</span><strong>{countdown}</strong><p>화면에서 떨어져 몸 전체가 보이게 준비하세요.</p><button type="button" className="btn" autoFocus onClick={cancelCountdown}>준비 취소</button></div>}
@@ -305,8 +307,7 @@ function PoseMeasurement({historyOnly=false}){
     {error&&active&&<p className="pose-error" role="alert">{error}</p>}
    </section>;
  const guidePanel=<aside key="guide" className="pose-guide" hidden={status==='running'||status==='calibrating'||status==='countdown'||countdown!==null||aiBusy}>
-    <section className="pose-feedback" hidden={status!=='ended'} aria-label="자세 관찰 결과"><h2 ref={resultHeading} tabIndex={-1}>측정 결과</h2><small>{guide.label} · {guide.viewLabel}</small>{status==='ended'&&result&&result.owner===user?.id&&<div className="pose-result-summary"><strong>{guide.front?'정면 관찰 완료':`${stats.count}회 측정`}</strong><p>{Math.floor(result.payload.duration_seconds/60)}분 {result.payload.duration_seconds%60}초</p><button className="btn btn-primary" disabled={saveState==='saving'||saveState==='saved'} onClick={saveResult}>{saveState==='saving'?'저장 중…':saveState==='saved'?'저장 완료':'결과 저장'}</button>{saveState==='saved'&&uploadState!=='saving'&&<Link className="btn" to="/activities/new?sport=gym" state={exerciseRecordState({owner:result.owner,name:guide.label,date:result.payload.measured_on,durationSeconds:result.payload.duration_seconds,sessionId:result.payload.id,returnTo:'/pose?view=history#pose-history-title'})}>운동 기록에 남기기</Link>}{saveError&&<p className="pose-error" role="alert">{saveError}</p>}{clip&&<div className="pose-video-box"><strong>이번 영상 · {Math.ceil(clip.durationSeconds)}초</strong><p>결과 저장 후 영상을 별도로 보관할 수 있어요.</p><button className="btn" disabled={saveState!=='saved'||uploadState==='saving'} onClick={storeVideo}>{uploadState==='saving'?'영상 보관 중…':'영상도 보관하기'}</button></div>}{videoMessage&&<p role="status">{videoMessage}</p>}</div>}<p>{feedback?.summary||guide.setup}</p>{status==='ended'&&!result&&<Link className="btn" to="/activities/new?sport=gym" state={exerciseRecordState({owner:user?.id,name:guide.label,returnTo:`/pose?view=local&exercise=${exercise}`})}>운동 직접 기록</Link>}
-     {feedback?.items?.map(item=>{const readout=['depth','angle'].includes(item.key);return <article key={item.key} data-state={readout?'steady':item.state}><div><strong>{item.label}</strong><span>{readout?'참고 수치':item.state==='observe'?'확인해 보세요':item.state==='steady'?'관찰 중':'판단 보류'}</span></div><p>{item.message}</p></article>;})}
+    <section className="pose-feedback" hidden={status!=='ended'} aria-label="자세 관찰 결과"><h2 ref={resultHeading} tabIndex={-1}>측정 결과</h2><small>{guide.label} · {guide.viewLabel}</small>{status==='ended'&&result&&result.owner===user?.id&&<div className="pose-result-summary"><strong>{guide.front?'정면 관찰 완료':`${stats.count}회 측정`}</strong><p>{Math.floor(result.payload.duration_seconds/60)}분 {result.payload.duration_seconds%60}초</p></div>}<PoseObservationSummary feedback={feedback} />{status==='ended'&&result&&result.owner===user?.id&&<div className="pose-result-actions"><button className="btn btn-primary" disabled={saveState==='saving'||saveState==='saved'} onClick={saveResult}>{saveState==='saving'?'저장 중…':saveState==='saved'?'저장 완료':'결과 저장'}</button>{saveState==='saved'&&uploadState!=='saving'&&<Link className="btn" to="/activities/new?sport=gym" state={exerciseRecordState({owner:result.owner,name:guide.label,date:result.payload.measured_on,durationSeconds:result.payload.duration_seconds,sessionId:result.payload.id,returnTo:'/pose?view=history#pose-history-title'})}>운동 기록에 남기기</Link>}{saveError&&<p className="pose-error" role="alert">{saveError}</p>}{clip&&<div className="pose-video-box"><strong>이번 영상 · {Math.ceil(clip.durationSeconds)}초</strong><p>결과 저장 후 영상을 별도로 보관할 수 있어요.</p><button className="btn" disabled={saveState!=='saved'||uploadState==='saving'} onClick={storeVideo}>{uploadState==='saving'?'영상 보관 중…':'영상도 보관하기'}</button></div>}{videoMessage&&<p role="status">{videoMessage}</p>}</div>}{status==='ended'&&!result&&<Link className="btn" to="/activities/new?sport=gym" state={exerciseRecordState({owner:user?.id,name:guide.label,returnTo:`/pose?view=local&exercise=${exercise}`})}>운동 직접 기록</Link>}
      <p className="pose-limit">신호가 없다고 올바른 자세가 보장되지는 않아요. {guide.excludes}</p>
     </section>
    </aside>;

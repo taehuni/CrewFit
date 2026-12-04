@@ -40,7 +40,7 @@ export function useCameraFocus(active, cameraRef, phase){
  },[active,cameraRef,phase]);
 }
 
-export default function PoseCameraOverlay({label,detail,metric,unit='회',feedback,notice,busy=false,switchDisabled=false,onSwitch,onFinish,children,feedbackLabel,recording=false,hidden=false}){
+export default function PoseCameraOverlay({label,detail,metric,unit='회',feedback,notice,busy=false,switchDisabled=false,onSwitch,onFinish,children,feedbackLabel,feedbackKind,recording=false,hidden=false}){
  return <div className="pose-camera-ui" hidden={hidden}>
   <div className="pose-camera-toolbar"><div><strong>{label}</strong>{detail&&<span>{detail}</span>}</div>
    <button type="button" className="pose-camera-flip" onClick={onSwitch} disabled={busy||switchDisabled} aria-label={busy?'카메라 전환 중':'전면·후면 카메라 전환'}>
@@ -49,13 +49,13 @@ export default function PoseCameraOverlay({label,detail,metric,unit='회',feedba
   </div>
   <div className="pose-camera-readout">
    {metric!==undefined&&<div className="pose-camera-count" aria-label={`${metric}${unit}`}><strong>{metric}</strong><span>{unit}</span></div>}
-   <div className="pose-camera-feedback" role="status" aria-live="polite" aria-atomic="true">{feedbackLabel&&<strong>{feedbackLabel}</strong>}<p>{busy?'카메라를 바꾸고 있어요':feedback}</p></div>
+   <div className="pose-camera-feedback" data-kind={busy?'tracking':feedbackKind} role="status" aria-live="polite" aria-atomic="true">{feedbackLabel&&<strong>{busy?'카메라 전환 중':feedbackLabel}</strong>}<p>{busy?'카메라를 바꾸고 있어요':feedback}</p></div>
   </div>
   <div className="pose-camera-actions">
    {notice&&<p className="pose-camera-notice" role="status">{notice}</p>}
    {recording&&<span className="pose-camera-recording">● 녹화 중</span>}
    {children}
-   {onFinish&&<button type="button" className="pose-camera-finish" onClick={onFinish}><span aria-hidden="true">■</span> 측정 종료</button>}
+   {onFinish&&<button type="button" className="pose-camera-finish" onClick={onFinish}><span aria-hidden="true">■</span> 종료하고 결과 보기</button>}
   </div>
  </div>;
 }

@@ -72,3 +72,12 @@ test('front-facing gate needs both shoulders but permits an occluded far shoulde
 test('depth is an angle observation without a normal or safe classification',()=>{
  const s=session();const result=s.send({angle:98});const depth=result.items.find(i=>i.key==='depth');assert.equal(depth.state,'observe');assert.match(depth.message,/98°/);assert.match(depth.message,/판단할 수 없어요/);
 });
+
+test('unknown reasons distinguish normal waiting from unavailable feet without changing readiness',()=>{
+ const s=session();assert.equal(s.send().items.find(i=>i.key==='torso').reason,'calibrating');
+ const prepared=s.repeat({},11);assert.equal(prepared.ready,true);assert.equal(prepared.items.find(i=>i.key==='heel').reason,'movement');
+ assert.equal(s.send({angle:100}).items.find(i=>i.key==='heel').reason,'sampling');
+ const hidden=s.send({footVisibility:.2});assert.equal(hidden.ready,true);assert.equal(hidden.items.find(i=>i.key==='heel').reason,'occluded');
+ assert.equal(s.lost().items.find(i=>i.key==='heel').reason,'tracking');
+ const missing=session();missing.repeat({footVisibility:.2});assert.equal(missing.send().items.find(i=>i.key==='heel').reason,'heel-baseline');
+});

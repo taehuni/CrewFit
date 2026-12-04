@@ -21,6 +21,8 @@
 .pose-camera-feedback strong {font-size:12px;color:#ffd8c5;}
 .pose-camera-feedback p {margin:0;font-size:16px;font-weight:650;}
 .pose-camera-feedback strong+p {margin-top:4px;}
+.pose-camera-feedback[data-kind=observe] {border:1px solid #ffac7c;background:#352317ed;}
+.pose-camera-feedback[data-kind=blocked],.pose-camera-feedback[data-kind=tracking] {border:1px solid #ffffff70;}
 .pose-camera-actions {margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:14px;}
 .pose-camera-finish {display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;width:min(100%,320px);padding:12px 22px;border:0;border-radius:99px;background:var(--accent,#ff510b);color:#20292a;font:700 16px/1.5 var(--font-body);cursor:pointer;}
 .pose-camera-finish span {font-size:15px;}

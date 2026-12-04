@@ -209,6 +209,12 @@
 .pose-camera-recovery>.btn{min-width:0;white-space:normal}
 .pose-feedback>h2[tabindex]{scroll-margin-top:100px}
 .pose-feedback>h2[tabindex]:focus-visible{outline:3px solid #ec6b32;outline-offset:4px;border-radius:4px}
+.pose-observation-summary{margin-block:24px;min-width:0;overflow-wrap:anywhere}
+.pose-observation-summary h3{font-size:18px;margin:0 0 8px}
+.pose-observation-summary>p{margin:0}
+.pose-result-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.pose-result-actions>.pose-error,.pose-result-actions>.pose-video-box,.pose-result-actions>p{flex-basis:100%;min-width:0}
+.pose-result-actions .btn{min-height:48px;white-space:normal}
 .pose-vision-layout>.pose-studio{scroll-margin-top:100px}
 .pose-vision-layout>.pose-studio:focus-visible{outline:3px solid #ec6b32;outline-offset:4px}
 .pose-idle .pose-placeholder{gap:8px;padding:14px}
