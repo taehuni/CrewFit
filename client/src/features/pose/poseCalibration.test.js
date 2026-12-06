@@ -89,3 +89,60 @@ test('a new camera baseline preserves completed reps without bridging an unfinis
  update(true);update(true);assert.equal(update(true).rep.count,1);
  send(90,6);assert.equal(send(175,3).count,2);
 });
+
+function lungeFrames(view,{mirrored=false,bent=false,heel=false,lean=false}={}){
+ const rows=lunge();
+ if(bent){
+  rows[23]={...rows[23],x:.25,y:.65};
+  rows[25]={...rows[25],x:.4,y:.65};
+  rows[11]={...rows[11],x:.25,y:.4};
+  rows[12]={...rows[12],x:.26,y:.4};
+ }
+ if(heel)rows[29].y-=.035;
+ if(lean){
+  const radians=65*Math.PI/180;
+  rows[11]={...rows[11],x:rows[23].x+.2*Math.sin(radians),y:rows[23].y-.2*Math.cos(radians)};
+  rows[12]={...rows[11],x:rows[11].x+.01};
+ }
+ if(view==='right')for(const index of [11,13,15,23,25,27,29,31])[rows[index],rows[index+1]]=[rows[index+1],rows[index]];
+ return mirrored?rows.map(point=>({...point,x:1-point.x})):rows;
+}
+
+test('both lunge legs and mirrored cameras count full cycles while independently emitting sustained cues',()=>{
+ for(const view of ['left','right'])for(const mirrored of [false,true]){
+  const run=session('lunge',view),stand=lungeFrames(view,{mirrored}),down=lungeFrames(view,{mirrored,bent:true});
+  assert.equal(run.repeat(stand,14).ready,true,`${view}/${mirrored}: prepared`);
+  const neutral=run.repeat(down,8);
+  assert.equal(neutral.rep.phase,'down');
+  assert.deepEqual(neutral.feedback.items.map(item=>item.state),['steady','steady']);
+  assert.equal(run.repeat(stand,3).rep.count,1);
+  for(const key of ['heel','torso']){
+   const changed=lungeFrames(view,{mirrored,bent:true,heel:key==='heel',lean:key==='torso'});
+   const partial=run.repeat(changed,4);assert.equal(partial.feedback.items.find(item=>item.key===key).state,'unknown');
+   const sustained=run.send(changed);assert.equal(sustained.feedback.items.find(item=>item.key===key).state,'observe');
+   assert.equal(sustained.feedback.items.find(item=>item.key!==key).state,'steady');
+   run.repeat(changed,3);
+   assert.equal(run.repeat(stand,3).rep.count,key==='heel'?2:3);
+  }
+ }
+});
+
+test('lunge occlusion and frame gaps discard partial reps and stale cues, preserving completed repetitions',()=>{
+ for(const view of ['left','right'])for(const mirrored of [false,true]){
+  const stand=lungeFrames(view,{mirrored}),down=lungeFrames(view,{mirrored,bent:true,heel:true});
+  for(const interruption of ['heel','toe','otherAnkle','gap']){
+   const run=session('lunge',view);run.repeat(stand,14);run.repeat(down,8);assert.equal(run.repeat(stand,3).rep.count,1);
+   assert.equal(run.repeat(down,5).feedback.items[0].state,'observe');
+   const hidden=down.map(point=>({...point}));
+   const indexes=view==='left'?{heel:29,toe:31,otherAnkle:28}:{heel:30,toe:32,otherAnkle:27};
+   if(interruption!=='gap')hidden[indexes[interruption]].visibility=.2;
+   const interrupted=run.send(hidden,interruption==='gap'?701:120);
+   assert.equal(interrupted.ready,false);assert.equal(interrupted.rep.count,1);
+   assert.ok(interrupted.feedback.items.every(item=>item.state==='unknown'));
+   assert.equal(run.repeat(stand,13).ready,false);
+   assert.equal(run.send(stand).ready,true);
+   assert.equal(run.repeat(stand,3).rep.count,1);
+   run.repeat(down,8);assert.equal(run.repeat(stand,3).rep.count,2);
+  }
+ }
+});

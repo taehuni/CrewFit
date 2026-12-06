@@ -6,6 +6,7 @@ import { useAuth } from '../auth/index.js';
 import { queryKeys } from '../../shared/queryKeys.js';
 import { SPORT_LABEL } from '../../shared/ui.jsx';
 import useLeaveGuard from '../../shared/useLeaveGuard.jsx';
+import useNativeSystemBars from '../../shared/useNativeSystemBars.js';
 import { TRACKING_SPORTS } from './tracking.js';
 import { nativeTracking } from './nativeTracking.js';
 import { emptyNativeTrack } from './nativeTrackingClient.js';
@@ -13,18 +14,22 @@ import { saveGpsDraft, finalizeGpsDraft, loadGpsDraft } from './drafts.js';
 import TrackingResultView from './TrackingResultView.jsx';
 import TrackingDiscardDialog from './TrackingDiscardDialog.jsx';
 import SportIcon from '../../shared/SportIcon.jsx';
+import LiveRouteMap from './LiveRouteMap.jsx';
 import './native-tracking.css';
 
 export default function NativeTrackingPage() {
   const { user, token } = useAuth(), cache = useQueryClient(), navigate = useNavigate(), [params] = useSearchParams();
   const [sport, setSport] = useState(TRACKING_SPORTS.includes(params.get('sport')) ? params.get('sport') : '');
   const [track, setTrack] = useState(emptyNativeTrack), [ready, setReady] = useState(false);
+  const [visible, setVisible] = useState(() => !document.hidden);
+  const [snapshotError, setSnapshotError] = useState('');
   const [restoredSession, setRestoredSession] = useState(null), [restoreError, setRestoreError] = useState(false), [restoreAttempt, setRestoreAttempt] = useState(0);
   const [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [discard, setDiscard] = useState(false);
   const mounted = useRef(false), lock = useRef(false), polling = useRef(false), revision = useRef(0);
   const kept = useRef(false), savedId = useRef(null), discardConfirmed = useRef(false);
   const active = track.status === 'waiting' || track.status === 'running';
   const waiting = track.status === 'waiting', running = track.status === 'running';
+  useNativeSystemBars(running ? '#182e25' : '#f5f7f4');
   const guardDialog = useLeaveGuard(() => !discardConfirmed.current && Boolean(note.trim()) && !kept.current,
     '경로는 기기에 남지만 작성 중인 메모는 사라져요. 이 화면에서 나갈까요?');
 
@@ -34,17 +39,18 @@ export default function NativeTrackingPage() {
     const current = revision.current;
     try {
       const result = await nativeTracking.snapshot(user.id);
-      if (mounted.current && current === revision.current) { setTrack(result); setReady(true); }
+      if (mounted.current && current === revision.current && !document.hidden) { setTrack(result); setReady(true); setSnapshotError(''); }
     } catch (cause) {
-      if (mounted.current && current === revision.current) { setReady(false); setError(cause.message); }
+      if (mounted.current && current === revision.current && !document.hidden) { setReady(false); setSnapshotError(cause.message); }
     } finally { polling.current = false; }
   }
   useEffect(() => {
     mounted.current = true;
     void refresh();
     const timer = setInterval(refresh, 1000);
-    document.addEventListener('visibilitychange', refresh);
-    return () => { mounted.current = false; revision.current++; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+    const visibilityChanged = () => { setVisible(!document.hidden); void refresh(); };
+    document.addEventListener('visibilitychange', visibilityChanged);
+    return () => { mounted.current = false; revision.current++; clearInterval(timer); document.removeEventListener('visibilitychange', visibilityChanged); };
   }, [user.id]);
 
   useEffect(() => {
@@ -140,14 +146,14 @@ export default function NativeTrackingPage() {
       {restoredSession !== track.sessionId && <div role={restoreError ? 'alert' : 'status'}><p>{restoreError ? '보관한 메모를 확인하지 못했어요. 다시 확인해 주세요.' : '보관한 측정을 확인하고 있어요…'}</p>{restoreError && <button className="btn btn-ghost" onClick={() => setRestoreAttempt(value => value + 1)}>다시 확인</button>}</div>}
       {track.message && !['GPS 수집 중', '측정을 종료했어요. 기록을 저장해 주세요.'].includes(track.message) && <p role="status">{track.message}</p>}
       {!canSave && <p className="tracking-notice">이동 경로가 부족해 저장할 수 없어요. 야외에서 다시 측정해 주세요.</p>}
-      {error && !discard && <div role="alert"><p>{error}</p><button className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); void refresh(); }}>측정 상태 다시 확인</button></div>}
+      {(error || snapshotError) && !discard && <div role="alert"><p>{error || snapshotError}</p><button className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); void refresh(); }}>측정 상태 다시 확인</button></div>}
     </TrackingResultView>
     {discard && <TrackingDiscardDialog native kept={kept.current} busy={busy} onCancel={() => setDiscard(false)} onConfirm={discardLocal} error={error}/>}
   </section>;
   return <section className={`tracking-page native-tracking ${running ? 'tracking-active' : waiting ? 'tracking-preparing' : track.status === 'done' ? 'tracking-result' : ''}`}>
     {guardDialog}
     <header className="measurement-heading"><h1>{waiting ? '현재 위치 찾는 중' : track.status === 'idle' ? 'GPS 측정' : `${SPORT_LABEL[track.sport]} ${running ? '측정 중' : '측정 결과'}`}</h1></header>
-    {!ready && <p role="status">{error ? '측정 상태를 다시 확인해 주세요.' : '기기에 남은 측정을 확인하고 있어요…'}</p>}
+    {!ready && <p role="status">{error || snapshotError ? '측정 상태를 다시 확인해 주세요.' : '기기에 남은 측정을 확인하고 있어요…'}</p>}
     {track.status === 'idle' && <>
       <fieldset className="tracking-sports" disabled={busy || !ready}><legend>운동 선택</legend>{TRACKING_SPORTS.map(value => <label key={value} data-selected={sport === value}><input type="radio" name="native-tracking-sport" checked={sport === value} onChange={() => setSport(value)}/><SportIcon sport={value}/><strong>{SPORT_LABEL[value]}</strong></label>)}</fieldset>
       <div className="measurement-prep"><p>야외에서 정확한 위치를 허용해 주세요. 위치가 확인되면 운동 시간과 경로 기록을 시작해요.</p><p><strong>시작한 뒤에는 화면을 잠그거나 다른 앱으로 이동해도 위치를 수집해요.</strong> 운동을 마치면 측정을 종료해 주세요.</p></div>
@@ -155,9 +161,10 @@ export default function NativeTrackingPage() {
     </>}
     {waiting && <><div className="tracking-location-prep" role="status"><p>{track.message || '위치가 확인되면 측정을 시작해요.'}</p><p className="tracking-help">탁 트인 야외에서 잠시 기다려 주세요.</p></div><button className="btn btn-ghost" disabled={busy || !ready} onClick={() => action('stop')}>{busy ? '취소 중…' : '취소'}</button></>}
     {running && <dl className="tracking-metrics"><div><dt>운동 시간</dt><dd>{String(Math.floor(seconds / 3600)).padStart(2, '0')}:{String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</dd></div><div><dt>이동 거리</dt><dd>{(track.distance / 1000).toFixed(2)} <small>km</small></dd></div></dl>}
+    {running && <LiveRouteMap points={track.points} sessionId={track.sessionId} paused={!visible || !ready}/>}
     {!waiting && track.message && !['GPS 수집 중','측정을 종료했어요. 기록을 저장해 주세요.'].includes(track.message) && <p role="status">{track.message}</p>}
-    {running && <><p className="tracking-status">{track.notificationsEnabled ? '화면을 꺼도 위치를 수집해요. 알림에서도 종료할 수 있어요.' : '화면을 꺼도 위치를 수집해요. 종료할 때 이 화면으로 돌아와 주세요.'}</p><button className="btn btn-primary" disabled={busy || !ready} onClick={() => action('stop')}>{busy ? '종료 중…' : '측정 종료'}</button><Link className="tracking-secondary" to="/home">측정은 계속하고 홈으로</Link></>}
+    {running && <div className="native-tracking-controls"><p className="tracking-status">화면을 꺼도 측정이 계속돼요.</p><button className="btn btn-primary" disabled={busy || !ready} onClick={() => action('stop')}>{busy ? '종료 중…' : '측정 종료'}</button><Link className="tracking-secondary" to="/home">측정은 계속하고 홈으로</Link></div>}
     {!active && <Link className="tracking-secondary" to="/activities">{track.status === 'done' ? '기기에 두고 나가기' : '기록 목록으로'}</Link>}
-    {error && <div role="alert"><p>{error}</p><button className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); void refresh(); }}>측정 상태 다시 확인</button></div>}
+    {(error || snapshotError) && <div role="alert"><p>{error || snapshotError}</p><button className="btn btn-ghost" disabled={busy} onClick={() => { setError(''); void refresh(); }}>측정 상태 다시 확인</button></div>}
   </section>;
 }

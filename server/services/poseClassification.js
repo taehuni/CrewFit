@@ -4,9 +4,12 @@ export const MAX_FRAME_BYTES = 120 * 1024;
 import {GYM_EXERCISE_CRITERIA} from '../../shared/gymCriteria.js';
 import {requestPoseDecision} from './poseProvider.js';
 export const LOCAL_CRITERIA = {squat:'bodyweight_squat',lunge:'forward_lunge',pushup:'floor_pushup'};
-const localIds = Object.fromEntries(Object.entries(LOCAL_CRITERIA).map(([a,b])=>[b,a]));
+// Legacy guidance lookup is not exercise equivalence: a stationary lunge keeps
+// both feet planted, whereas a forward lunge steps out and returns each time.
+const localIds = Object.fromEntries(Object.entries(LOCAL_CRITERIA).filter(([id])=>id!=='lunge').map(([a,b])=>[b,a]));
 export const EXERCISE_CHOICES = [
   ...GYM_EXERCISE_CRITERIA.filter(item=>item.sources.length && item.observable.length).map(item=>[localIds[item.id] || item.id,item.label,`${item.label}. Equipment: ${item.equipment.join(', ')}. Exact movement: ${item.criteria.join(' ')}. Do not conflate different equipment or variants.`]),
+  ['lunge','제자리 런지','Stationary unloaded bodyweight lunge (static split squat). Both feet stay planted in the same split stance while bending and straightening the legs. No stepping forward and returning, walking, jumping, weights or elevated rear foot. Distinguish this from forward_lunge, whose front foot steps out and returns.'],
   ['other','그 밖의 운동','An exercise outside the listed exact variants.'],
   ['unknown','판별 어려움','No exercise, ambiguous or insufficient evidence, obscured body or multiple people.'],
 ];
@@ -74,7 +77,9 @@ export function interpretDecision(data) {
   if (!Array.isArray(data?.answers) || data.answers.some(a => a?.type === 'refusal')) return uncertain();
   const exercise = trustedChoice(data.answers, 'exercise', labels, .8);
   if (!exercise || exercise === 'unknown') return uncertain();
-  const criteriaId = LOCAL_CRITERIA[exercise] || exercise;
+  // The forward-lunge photo reference must not be offered as a fallback for a
+  // stationary lunge that failed the stricter local measurement gates.
+  const criteriaId = exercise==='lunge' ? null : LOCAL_CRITERIA[exercise] || exercise;
   const criterion = GYM_EXERCISE_CRITERIA.find(item=>item.id===criteriaId && item.sources.length);
   const result = {exercise, label: labels.get(exercise), supported: false, selection: null, criteriaId:criterion?.id || null, evaluationMode:criterion ? 'vision' : 'record-only'};
   if (!supportedExercises.has(exercise)) return {...result, reason: criterion ? '운동을 확인했어요. 보이는 움직임을 운동 지침과 비교해 안내할 수 있어요.' : '이 운동은 연결된 평가 기준이 없어 이름과 시간만 기록할 수 있어요.'};

@@ -1,8 +1,9 @@
-/* Camera remains uncropped so that feet and joint landmarks stay visible. */
+/* Fill the live viewport. Apply the same crop to the video and its source-sized
+   landmark canvas so the visible joints stay aligned; analysis keeps the full frame. */
 .pose-capture-live .pose-studio {position:fixed;inset:0;z-index:900;margin:0;padding:0;border:0;border-radius:0;background:#111;width:100%;height:100%;height:100dvh;max-width:none;}
 .pose-capture-live .pose-studio>.pose-camera {position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;border-radius:0;background:#111;}
 .pose-capture-live .pose-studio>:not(.pose-camera) {display:none;}
-.pose-capture-live .pose-camera video,.pose-capture-live .pose-camera canvas {object-fit:contain;object-position:center;width:100%;height:100%;}
+.pose-capture-live .pose-camera video,.pose-capture-live .pose-camera canvas {position:absolute;inset:0;object-fit:cover;object-position:center;width:100%;height:100%;}
 .pose-camera-ui {position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;color:#fff;pointer-events:none;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:linear-gradient(#0009,transparent 38%,transparent 72%,#000a);}
 .pose-camera-ui button,.pose-camera-ui a {pointer-events:auto;}
 .pose-camera-ui[hidden] {display:none;}
@@ -17,7 +18,7 @@
 .pose-camera-count {display:flex;align-items:baseline;gap:5px;flex:none;text-shadow:0 2px 8px #0008;}
 .pose-camera-count strong {font:700 clamp(44px,10vw,68px)/1 var(--font-num,var(--font-body));font-variant-numeric:tabular-nums;letter-spacing:-.03em;}
 .pose-camera-count span {font-size:15px;}
-.pose-camera-feedback {max-width:46ch;padding:12px 14px;border-radius:16px;background:#101714d9;line-height:1.5;overflow-wrap:anywhere;max-height:30dvh;overflow:auto;pointer-events:auto;}
+.pose-camera-feedback {min-width:0;max-width:46ch;padding:12px 14px;border-radius:16px;background:#101714d9;line-height:1.5;overflow-wrap:anywhere;max-height:30dvh;overflow:auto;pointer-events:auto;}
 .pose-camera-feedback strong {font-size:12px;color:#ffd8c5;}
 .pose-camera-feedback p {margin:0;font-size:16px;font-weight:650;}
 .pose-camera-feedback strong+p {margin-top:4px;}

@@ -1,8 +1,10 @@
 import {useLayoutEffect} from 'react';
 import {lockBodyScroll} from '../../shared/bodyScrollLock.js';
+import useNativeSystemBars from '../../shared/useNativeSystemBars.js';
 import './pose-camera-live.css';
 
 export function useCameraFocus(active, cameraRef, phase){
+ useNativeSystemBars(active ? '#111111' : null);
  useLayoutEffect(()=>{
   const camera=cameraRef.current;
   if(!active||!camera)return;

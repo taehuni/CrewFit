@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { listenForLeaveGuardBack } from '../../shared/leaveGuardBack.js';
+import { lockBodyScroll } from '../../shared/bodyScrollLock.js';
 import './tracking-discard.css';
 
 export default function TrackingDiscardDialog({ native = false, kept = false, busy, onCancel, onConfirm, error }) {
@@ -10,10 +11,11 @@ export default function TrackingDiscardDialog({ native = false, kept = false, bu
   useEffect(() => {
     const node = dialog.current, previous = document.activeElement;
     node.showModal(); cancel.current?.focus();
+    const releaseScroll = lockBodyScroll();
     const release = listenForLeaveGuardBack(window, () => { if (!busyRef.current) cancelRef.current(); });
     const historyBack = () => { node.close(); cancelRef.current(); };
     window.addEventListener('popstate', historyBack);
-    return () => { release(); window.removeEventListener('popstate', historyBack); node.close(); previous?.focus?.({ preventScroll: true }); };
+    return () => { release(); releaseScroll(); window.removeEventListener('popstate', historyBack); node.close(); previous?.focus?.({ preventScroll: true }); };
   }, []);
   return createPortal(<dialog ref={dialog} className="tracking-discard-dialog" aria-labelledby="tracking-discard-title" aria-describedby="tracking-discard-description"
     onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}>

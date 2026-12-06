@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import SportIcon from '../../shared/SportIcon.jsx';
 import { SPORT_LABEL } from '../../shared/ui.jsx';
 import { listenForLeaveGuardBack } from '../../shared/leaveGuardBack.js';
+import { lockBodyScroll } from '../../shared/bodyScrollLock.js';
 import RouteMap from './RouteMap.jsx';
 import { trackingResultMetrics, trackingResultDate } from './trackingResult.js';
 import './tracking-result.css';
@@ -30,12 +31,13 @@ function MemoDialog({ note, readOnly, readOnlyReason, onNoteChange, onClose }) {
   useEffect(() => {
     const node = dialog.current, previous = document.activeElement;
     node.showModal();
+    const releaseScroll = lockBodyScroll();
     const releaseBack = listenForLeaveGuardBack(window, () => close.current());
     // A browser history change can open the route's leave confirmation. Release
     // the native dialog top layer first so that confirmation stays operable.
     const historyBack = () => { node.close(); close.current('history'); };
     window.addEventListener('popstate', historyBack);
-    return () => { releaseBack(); window.removeEventListener('popstate', historyBack); node.close(); previous?.focus?.({preventScroll:true}); };
+    return () => { releaseBack(); releaseScroll(); window.removeEventListener('popstate', historyBack); node.close(); previous?.focus?.({preventScroll:true}); };
   }, []);
   return createPortal(<dialog ref={dialog} className="tracking-result-memo-dialog" aria-labelledby={id} onCancel={event => { event.preventDefault(); close.current(); }} onClick={event => { if (event.target === event.currentTarget) close.current(); }}>
     <h2 id={id}>{readOnly ? '운동 메모' : '메모 추가'}</h2>

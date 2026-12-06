@@ -6,6 +6,8 @@ import {createPoseRouter} from '../routes/pose.js';
 import {POSE_CONSENT_VERSION} from '../../shared/poseConsent.js';
 import {GYM_EXERCISE_CRITERIA} from '../../shared/gymCriteria.js';
 import {findGymCriterion,gymFeedbackRequest,interpretGymFeedback,createGymFeedback} from './gymFeedback.js';
+import {validatePoseObservation} from '../../client/src/features/pose/poseObservation.js';
+import {buildPoseSession} from '../../client/src/features/pose/poseSessions.js';
 const jpeg=`data:image/jpeg;base64,${Buffer.from([255,216,255,224,0,0,255,217]).toString('base64')}`;
 const body=(exercise='barbell_bench_press')=>({exercise,consent:true,frames:Array(4).fill(jpeg)});
 const item=findGymCriterion('barbell_bench_press');
@@ -127,6 +129,34 @@ test('manual choice still goes through exact exercise match gate and provider fi
   assert.equal((await run('u',body())).matched,false);
   await assert.rejects(()=>run('v',body('situp')),{status:400});
   await assert.rejects(()=>run('v',{...body(),consent:false}),{status:400});
+});
+
+test('all 49 reference exercises keep provider observations compatible with display and result storage',async()=>{
+ const criteria=GYM_EXERCISE_CRITERIA.filter(row=>findGymCriterion(row.id));
+ assert.equal(criteria.length,49);
+ for(const criterion of criteria)for(const status of ['confirmed','improve','uncertain']){
+  let calls=0;
+  const run=createGymFeedback({apiKey:()=> 'mock-only',fetchImpl:async(url,options)=>{
+   calls++;
+   const sent=JSON.parse(options.body);
+   assert.equal(sent.questions.length,5,criterion.id);
+   assert.equal(sent.input[0].content.filter(row=>row.type==='input_image').length,4);
+   return {ok:true,json:async()=>({answers:[
+    {type:'predicate',name:'exercise_matches',probability:.99},
+    ...criterion.observable.slice(0,2).flatMap((_,index)=>[
+     choice(`criterion_${index}`,status),
+     action(`criterion_${index}_action`,status==='improve'?'source_0_0':'none',.96,criterion),
+    ]),
+   ]})};
+  }});
+  const response=await run('synthetic-user',body(criterion.id));
+  assert.equal(calls,1);assert.equal(response.matched,true,criterion.id);
+  validatePoseObservation(response,criterion.id);
+  assert.ok(response.observations.every(row=>row.status===status),criterion.id);
+  const result=buildPoseSession({id:'00000000-0000-4000-8000-000000000001',measured_on:'2026-12-06',exercise:criterion.id,view:'auto',reps:null,duration_seconds:60,observations:response.observations.map(({key,label,message,source_id})=>({key,label,message,source_id}))});
+  assert.equal(result.observations.length,2,criterion.id);
+  assert.equal(result.reps,null,criterion.id);
+ }
 });
 test('35 second spacing, user isolation and 60/day budget',async()=>{
   let now=100000;const run=createGymFeedback({apiKey:()=> 'test',now:()=>now,fetchImpl:async()=>({ok:true,json:async()=>answer()})});

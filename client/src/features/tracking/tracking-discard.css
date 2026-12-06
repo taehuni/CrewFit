@@ -1,4 +1,4 @@
-.tracking-discard-dialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid #dce4dc;border-radius:22px;background:#fff;color:#20362d}
+.tracking-discard-dialog{box-sizing:border-box;inset:0;margin:auto;width:min(420px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:clamp(18px,5vw,24px);border:1px solid #dce4dc;border-radius:22px;background:#fff;color:#20362d}
 .tracking-discard-dialog::backdrop{background:#12261f66}
 .tracking-discard-dialog h2{font-size:21px;line-height:1.4;margin:0 0 12px;letter-spacing:-.035em}
 .tracking-discard-dialog p{font-size:14px;line-height:1.7;margin:0 0 20px;overflow-wrap:anywhere;color:#63716a}

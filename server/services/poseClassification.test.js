@@ -4,7 +4,7 @@ import express from 'express';
 import {request} from 'node:http';
 import {createPoseRouter} from '../routes/pose.js';
 import {POSE_CONSENT_VERSION} from '../../shared/poseConsent.js';
-import {EXERCISE_CHOICES, MEASUREMENT_VIEWS, createPoseClassifier, interpretDecision, validatePoseFrames, MAX_FRAME_BYTES} from './poseClassification.js';
+import {EXERCISE_CHOICES, MEASUREMENT_VIEWS, createPoseClassifier, decisionRequest, interpretDecision, validatePoseFrames, MAX_FRAME_BYTES} from './poseClassification.js';
 
 const jpeg = `data:image/jpeg;base64,${Buffer.from([255,216,255,224,0,0,255,217]).toString('base64')}`;
 const body = () => ({consent: true, frames: Array(4).fill(jpeg)});
@@ -50,12 +50,34 @@ test('unsupported movements and variants cannot enable measurement', () => {
   assert.equal(interpretDecision(missingForm).supported, false);
 });
 test('all sourced catalogue variants classify without enabling unsupported local counters',()=>{
-  assert.equal(EXERCISE_CHOICES.length,51);
+  assert.equal(EXERCISE_CHOICES.length,52);
+  assert.equal(new Set(EXERCISE_CHOICES.map(([id])=>id)).size,52);
   for(const [id] of EXERCISE_CHOICES.filter(([id])=>!['squat','lunge','pushup','other','unknown'].includes(id))){
     const result=interpretDecision(decision(id));
     assert.equal(result.evaluationMode,'vision');assert.equal(result.criteriaId,id);assert.equal(result.supported,false);assert.equal(result.selection,null);
   }
   assert.equal(interpretDecision(decision('other')).evaluationMode,'record-only');
+});
+
+test('stationary and forward lunges have separate classification and measurement contracts',()=>{
+  const choices=decisionRequest(body().frames).questions[0].choices;
+  const stationary=choices.find(row=>row.value==='lunge'),forward=choices.find(row=>row.value==='forward_lunge');
+  assert.ok(stationary);assert.ok(forward);
+  assert.match(stationary.description,/Both feet stay planted/);
+  assert.match(forward.description,/한 발 앞으로 내딛습니다/);
+  const supported=interpretDecision(decision('lunge'));
+  assert.equal(supported.label,'제자리 런지');
+  assert.deepEqual(supported.selection,{exercise:'lunge',view:'left'});
+  assert.equal(supported.evaluationMode,'local');
+  const actualForward=decision('forward_lunge');actualForward.answers[2]=viewDecision('lunge_left');
+  const photo=interpretDecision(actualForward);
+  assert.equal(photo.label,'포워드 런지');assert.equal(photo.criteriaId,'forward_lunge');
+  assert.equal(photo.evaluationMode,'vision');assert.equal(photo.supported,false);assert.equal(photo.selection,null);
+  for(const change of [value=>{value.answers[1].probability=.1;},value=>{value.answers[2]=viewDecision('unknown');}]){
+    const data=decision('lunge');change(data);const unsupported=interpretDecision(data);
+    assert.equal(unsupported.supported,false);assert.equal(unsupported.selection,null);
+    assert.equal(unsupported.criteriaId,null);assert.equal(unsupported.evaluationMode,'record-only');
+  }
 });
 
 test('automatic selection is returned only for the five evaluator configurations', () => {

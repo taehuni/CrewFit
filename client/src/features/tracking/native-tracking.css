@@ -7,3 +7,33 @@
 .native-tracking .tracking-secondary{color:inherit;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .native-tracking .measurement-save-actions .btn{min-height:52px;border-radius:14px;white-space:normal}
 .native-tracking .measurement-discard{align-self:flex-end;background:transparent;color:#936052;border:1px solid #e3d8d1;border-radius:14px;min-height:44px;padding:10px 16px;font-size:13px}
+
+/* Android keeps the live route beside the measurement, without changing web tracking. */
+.tracking-page.native-tracking.tracking-active{width:100%;max-width:none;min-height:100dvh;gap:14px;padding:max(20px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));border-radius:0}
+.native-tracking.tracking-active> :not(.native-live-map){flex-shrink:0}
+.native-tracking.tracking-active .measurement-heading{padding:0}
+.native-tracking.tracking-active .measurement-heading h1{font-size:24px}
+.tracking-page.native-tracking.tracking-active .tracking-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:18px;gap:16px;border-radius:20px}
+.native-tracking.tracking-active .tracking-metrics>div{min-width:0}
+.tracking-page.native-tracking.tracking-active .tracking-metrics dd{font-size:clamp(24px,6.8vw,38px);line-height:1.25;white-space:nowrap;letter-spacing:-.035em}
+.native-tracking.tracking-active .tracking-metrics small{font-size:14px}
+.native-tracking.tracking-active .tracking-status{padding:0;background:none;color:#c1d2c6;max-width:none;font-size:12px;line-height:1.5}
+.tracking-page.native-tracking.tracking-active>.btn{min-height:54px}
+.native-tracking-controls{display:grid;gap:12px;margin-top:auto;min-width:0}
+.native-tracking-controls>.btn{width:100%;min-width:0;min-height:54px;border-radius:16px;white-space:normal}
+.native-tracking-controls>.tracking-secondary{color:#d1dfd3;text-align:center;font-size:14px;line-height:1.5}
+.native-tracking.tracking-active>.native-live-map{flex:1 0 clamp(200px,34dvh,400px);min-height:200px}
+.native-tracking.tracking-active .native-live-map-canvas{position:absolute;inset:0;height:100%}
+.native-live-map{position:relative;isolation:isolate;min-width:0;min-height:240px;overflow:hidden;border-radius:20px;background:#eef2ec;color:#20362d;border:1px solid #d3ddd3}
+.native-live-map-canvas{width:100%;height:clamp(240px,38dvh,400px)}
+.native-live-map-canvas[hidden]{display:none}
+.native-live-map-actions{position:absolute;right:12px;bottom:32px;z-index:2;display:flex;gap:8px}
+.tracking-page.native-tracking .native-live-map .btn{min-width:0;min-height:44px;padding:10px 14px;border:1px solid #d3ddd3;border-radius:14px;background:#fff;color:#20362d;font-family:inherit;font-weight:650;font-size:13px;line-height:1.4;box-shadow:0 2px 8px #20362d12;cursor:pointer}
+.native-live-map button:focus-visible{outline:3px solid #ff550a;outline-offset:3px}
+.native-live-map button:disabled{opacity:.6;cursor:default}
+.tracking-page.native-tracking .native-live-map-follow[aria-pressed=true]{border-color:#7a9b82;color:#29573b}
+.native-live-map-status{position:absolute;z-index:2;top:12px;left:12px;right:12px;width:fit-content;max-width:calc(100% - 24px);box-sizing:border-box;padding:8px 12px;border-radius:12px;background:#ffffffed;color:#475d4e;font-size:13px;line-height:1.5}
+.native-live-map-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:240px;padding:24px;box-sizing:border-box;text-align:center}
+.native-live-map-fallback p{font-size:14px;line-height:1.6}
+@media(max-width:350px){.tracking-page.native-tracking.tracking-active .tracking-metrics{grid-template-columns:1fr;gap:12px}.native-tracking.tracking-active .tracking-metrics>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 12px}.native-tracking.tracking-active .tracking-metrics dt{white-space:nowrap}.tracking-page.native-tracking.tracking-active .tracking-metrics dd{margin:0 0 0 auto;font-size:30px}}
+@media(orientation:landscape) and (max-height:560px){.tracking-page.native-tracking.tracking-active{padding-top:max(16px,env(safe-area-inset-top,0px))}}
