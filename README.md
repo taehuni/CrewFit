@@ -6,7 +6,7 @@
 
 CrewFit은 운동과 식단을 기록하고, 목표를 기준으로 AI 코칭을 받아 함께 운동할 크루를 찾는 서비스입니다. 2인 캡스톤 프로젝트로 개발했습니다.
 
-[최신 구현 보기 · render_test](https://github.com/taehuni/CrewFit/tree/render_test) · [개발 계획](docs/개발계획.md) · [설계 결정 기록](https://github.com/taehuni/CrewFit/blob/render_test/docs/architecture/decisions.md)
+[GPS·자세 측정·Android 연동 보기](https://github.com/taehuni/CrewFit/tree/render_test#readme) · [개발 계획](docs/개발계획.md) · [설계 결정 기록](https://github.com/taehuni/CrewFit/blob/render_test/docs/architecture/decisions.md)
 
 > 기본 브랜치 `dev_min`에는 운동·식단 기록, 목표, 기간별 코칭, 크루 탐색·생성·상세 화면이 담겨 있습니다. GPS 기록, 자세 측정, 피드와 Android 연동은 위의 `render_test` 브랜치에서 확인할 수 있습니다.
 
@@ -49,6 +49,8 @@ CrewFit은 운동과 식단을 기록하고, 목표를 기준으로 AI 코칭을
 - **데이터와 인증** · Supabase, PostgreSQL, Auth, Storage
 
 ## 코칭 로직 테스트
+
+아래 명령은 현재 브랜치(`dev_min`)의 테스트를 실행합니다. [확장 버전의 테스트](https://github.com/taehuni/CrewFit/blob/render_test/server/services/feedback.test.js)는 `render_test`에서 확인할 수 있습니다.
 
 Node.js 22 이상에서 저장소 루트를 기준으로 실행합니다.
 
